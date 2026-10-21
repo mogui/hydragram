@@ -1,0 +1,46 @@
+Label: wayfinder:map
+
+# Diagram Editor (nome provvisorio)
+
+## Destination
+
+Spec v1 di un editor/viewer macOS personale per singoli Documenti di diagrammi e Markdown, pronta da passare a `/to-spec`.
+
+## Notes
+
+- Dominio: app desktop macOS. Vocabolario in [GLOSSARY.md](../../GLOSSARY.md).
+- Skill da consultare in ogni sessione: `grilling`, `domain-modeling`.
+- Strumento personale, distribuito come GitHub release notarizzata.
+- Rendering tutto offline, incluso nell'app.
+- Una finestra nativa per Documento, con il tabbing nativo di macOS.
+- Interfaccia guidata dalla Palette comandi da tastiera: pochi menu, chrome del Documento minimo.
+- Formato canvas: Excalidraw. Formati testuali: PlantUML, Mermaid, D2, Markdown, con sorgente e Anteprima affiancate, syntax highlighting ed errori di parsing in linea.
+- Apertura dei file: handler per le estensioni (Finder, "Apri con"), drag & drop, `Cmd+O`, `Cmd+N` con scelta del Formato e un template minimo.
+- Ricarica live quando il file cambia su disco: il caso d'uso principale è l'app aperta come viewer mentre un agent (es. Claude Code) modifica il file.
+- Export in PNG/SVG e copia negli appunti.
+- L'Anteprima Markdown renderizza i blocchi Mermaid.
+- Ricerche: ogni ticket research salva i risultati in `research/<name>.md` accanto alla mappa e li linka dal ticket.
+
+## Decisions so far
+
+- [Confronto stack: Swift+WKWebView, Tauri, Electron](issues/01-confronto-stack.md): solo Swift ha l'architettura documento nativa; tabbing, file association, watching e notarizzazione sono possibili in tutti e tre; Swift/Tauri usano WebKit di sistema (bundle minimo) contro circa 121 MB di Electron; tutti i renderer possono girare in webview (D2 WASM, PlantUML TeaVM); Excalidraw ha precedenti maturi in Swift+WKWebView ed Electron, non in Tauri.
+- [Candidati per il nome dell'app](issues/04-candidati-nome.md): shortlist oblo, gesso, vetrino, schizzo, diagr (Homebrew libero, poche collisioni); scartati glance, loupe, velo per collisioni dirette; scelta finale al grilling.
+- [Altri Formati candidati e loro renderer offline](issues/03-altri-formati-candidati.md): draw.io embeddabile offline come webapp Apache-2.0 (desktop ora GPL-3.0), Graphviz DOT/LikeC4/Nomnoml/WaveDrom/Vega-Lite/Pikchr con renderer JS/WASM permissivi, Structurizr solo Java, bpmn-js con watermark obbligatorio, tldraw con licenza proprietaria; selezione al grilling.
+- [Rendering offline di PlantUML e D2](issues/02-rendering-offline-plantuml-d2.md): PlantUML gira offline come JS TeaVM ufficiale MIT (~5-7 MB, Graphviz via Viz.js WASM, ~8 ms/render in webview), come native-image GPL (142 MB) o su JVM jlink (~46 MB + jar, avvio ~0.6-1 s, processo lungo); Smetana evita `dot`; CheerpJ offline richiede licenza commerciale; D2 (MPL-2.0, senza Graphviz, TALA incluso dalla v0.9) come binario Go da 40 MB (20-70 ms/render) o WASM da 42 MB (~12 ms/render dopo ~330 ms di init).
+
+## Not yet specified
+
+- Componente per l'editor testuale (CodeMirror, Monaco, nativo): dipende dallo stack.
+- Varianti di file Excalidraw (`.excalidraw.svg` / `.excalidraw.png` con la scena incorporata, librerie di elementi).
+- Dettagli dell'export per Formato (es. PDF per Markdown).
+- Blocchi PlantUML e D2 dentro l'Anteprima Markdown: dipende dal rendering offline.
+- CLI per aprire file da terminale o da un agent.
+- Conflitti di associazione con altri handler già registrati per le stesse estensioni (es. `.md`).
+- Tema chiaro/scuro e meccanismo di aggiornamento dell'app.
+
+## Out of scope
+
+- Annotazioni, screenshot annotati, export per agent: feature secondarie dell'idea iniziale, escluse dalla v1.
+- Markdown WYSIWYG: l'editing Markdown è sorgente più Anteprima.
+- Autocompletamento e LSP per i Formati testuali.
+- Distribuzione su Mac App Store: la sandbox ostacola File recenti e renderer esterni.
