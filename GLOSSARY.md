@@ -24,6 +24,26 @@ _Avoid_: formato grafico, whiteboard
 La resa visiva del sorgente di un Documento in Formato testuale, aggiornata mentre si scrive.
 _Avoid_: preview, render
 
+**Sorgente**:
+Il testo di un Documento in Formato testuale, così come è scritto nel file.
+_Avoid_: codice, editor, buffer
+
+**Layout**:
+La disposizione di un Documento in Formato testuale: solo Anteprima, Sorgente e Anteprima affiancate, oppure solo Sorgente.
+_Avoid_: modalità viewer, vista
+
+**Modifiche non salvate**:
+Lo stato di un Documento il cui contenuto in memoria differisce dal file su disco per modifiche fatte nell'app.
+_Avoid_: dirty, bozza
+
+**Ricarica**:
+L'aggiornamento di un Documento con il contenuto del file cambiato su disco da un altro processo.
+_Avoid_: refresh, sync, live reload
+
+**Conflitto**:
+La situazione in cui il file cambia su disco mentre il Documento ha Modifiche non salvate.
+_Avoid_: merge, collisione
+
 **File recenti**:
 L'elenco dei Documenti aperti di recente: l'unico punto di accesso ai file dentro l'app.
 _Avoid_: cronologia, file browser, sidebar
