@@ -13,7 +13,7 @@ Il tipo di contenuto di un Documento (es. Excalidraw, Mermaid, D2, Markdown).
 _Avoid_: linguaggio, tipo file
 
 **Formato testuale**:
-Un Formato il cui sorgente è testo e si edita affiancato a un'Anteprima (PlantUML, Mermaid, D2, Markdown).
+Un Formato il cui sorgente è testo e si edita affiancato a un'Anteprima (PlantUML, Mermaid, D2, Graphviz DOT, Markdown).
 _Avoid_: formato code-based
 
 **Formato canvas**:
@@ -23,6 +23,18 @@ _Avoid_: formato grafico, whiteboard
 **Anteprima**:
 La resa visiva del sorgente di un Documento in Formato testuale, aggiornata mentre si scrive.
 _Avoid_: preview, render
+
+**Anteprima testo**:
+L'Anteprima di un Documento Markdown resa come testo formattato.
+_Avoid_: preview HTML, vista normale
+
+**Mappa**:
+L'Anteprima di un Documento Markdown resa come mappa mentale dei suoi titoli, alternativa all'Anteprima testo.
+_Avoid_: markmap, mindmap, vista mappa, modalità mappa
+
+**Opzioni di render**:
+Le impostazioni di un Documento che cambiano l'aspetto dell'Anteprima (direzione, tema, motore di layout, aspetto a mano): scritte nel Sorgente quando il Formato sa esprimerle, altrimenti applicate solo all'Anteprima.
+_Avoid_: impostazioni, config, stile, opzioni di resa
 
 **Sorgente**:
 Il testo di un Documento in Formato testuale, così come è scritto nel file.

@@ -22,3 +22,4 @@ Prototipo: [palette-comandi.prototype.html](../prototypes/palette-comandi.protot
 - Nessuna toolbar né barra di stato in basso.
 - Comandi v1: Layout (Solo Anteprima, Affiancato, Solo Sorgente, Successivo), Salva, Esporta PNG, Esporta SVG, Copia Anteprima negli appunti (`⇧⌘C`), Nuovo Documento, Apri, Mostra nel Finder, Copia percorso del file, Ricarica da disco, Rimuovi dai File recenti.
 - Menu nativo macOS standard e minimo (App, File, Modifica, Vista, Finestra), con gli stessi comandi della Palette comandi.
+- Barra del titolo estesa da [Pannello delle opzioni del Formato nel chrome](11-pannello-opzioni-formato.md): pulsante `⚙︎` per il cassetto Opzioni di render accanto a Esporta, indicatore `◐ n` nella pillola.
