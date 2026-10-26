@@ -13,7 +13,7 @@ Quale nome adotta l'app, scelto tra i candidati?
 ## Answer
 
 - Nome: **Hydragram**, l'idra dalle molte teste, una per Formato, unita a "-gram" (diagramma).
-- Nome visualizzato: `Hydragram`; comando CLI, cask Homebrew e repo GitHub: `hydragram`.
+- Nome visualizzato: `Hydragram`; cask Homebrew e repo GitHub: `hydragram`.
 - Bundle identifier: `io.github.mogui.hydragram`.
 - Disponibilità al 2026-10-26: formula e cask Homebrew, `.app` e `.dev` liberi; nessun marchio HYDRAGRAM trovato (esistono marchi HYDRA in classe 9).
 

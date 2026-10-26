@@ -33,17 +33,16 @@ Spec v1 di un editor/viewer macOS personale per singoli Documenti di diagrammi e
 - [Scelta dello stack](issues/07-scelta-stack.md): Swift con AppKit `NSDocument`; una WKWebView per Documento con CodeMirror 6 e Anteprima (o Excalidraw upstream); renderer tutti in webview (PlantUML TeaVM, D2 WASM, Mermaid); frontend TypeScript + Vite via schema custom; macOS 26 minimo.
 - [Formati inclusi nella v1](issues/08-formati-v1.md): Excalidraw, PlantUML, Mermaid, D2, Graphviz DOT, Markdown; Formato ricavato solo dall'estensione; Markdown con Anteprima testo o Mappa (Markmap) ricordata per file.
 - [Opzioni di rendering configurabili per Formato](issues/10-opzioni-rendering-per-formato.md): Mermaid e D2 configurabili via API con precedenza opposta rispetto al Sorgente; PlantUML TeaVM solo `dark`/`maxSvgSize`, il resto iniettando righe nel Sorgente; DOT con il Sorgente sempre vincente; Excalidraw solo tema, griglia e modalità di vista; direzione quasi ovunque solo nel Sorgente.
-- [Scelta del nome](issues/09-scelta-nome.md): Hydragram (CLI e cask `hydragram`), bundle id `io.github.mogui.hydragram`; Homebrew, `.app` e `.dev` liberi.
+- [Scelta del nome](issues/09-scelta-nome.md): Hydragram (cask `hydragram`), bundle id `io.github.mogui.hydragram`; Homebrew, `.app` e `.dev` liberi.
 - [Pannello delle opzioni del Formato nel chrome](issues/11-pannello-opzioni-formato.md): cassetto laterale Opzioni di render (`⚙︎`, `⌥⌘O`); ciò che il Sorgente sa esprimere si scrive nel Sorgente in testa, il resto (tema Markdown, Anteprima testo/Mappa) è Solo Anteprima con `◐ n` nella pillola; export con le opzioni applicate.
+- [Renderer dell'Anteprima testo Markdown](issues/12-renderer-anteprima-testo.md): `markdown-it` con GFM, note, callout GitHub e KaTeX; `highlight.js`; blocchi Mermaid/PlantUML/D2/DOT resi in linea con errore per blocco; HTML ripulito; scroll sincronizzato; link a Formati aperti come Documento.
+- [Varianti di file Excalidraw](issues/13-varianti-excalidraw.md): `.excalidraw.svg`/`.excalidraw.png` aperti come Documento per estensione composta e salvati con la scena reincorporata; registrati solo `.excalidraw` e `.excalidrawlib`; `.excalidrawlib` importato in una Libreria globale.
+- [Export per Formato](issues/14-export-per-formato.md): PNG/SVG per i diagrammi con pannello di salvataggio nativo, scala e sfondo trasparente; PDF A4 e rich text per l'Anteprima testo; "Incorpora scena" per Excalidraw; export disabilitato con Anteprima in errore.
+- [Associazione delle estensioni](issues/16-associazione-estensioni.md): Hydragram predefinita per le estensioni di Excalidraw, PlantUML, Mermaid, D2 e `.gv`, alternativa per `.md`/`.markdown` e `.dot`; nessun avviso all'avvio, comando "Imposta Hydragram come app predefinita...".
+- [Tema chiaro/scuro](issues/17-tema-chiaro-scuro.md): app e Anteprime seguono l'aspetto di macOS con override globale; ogni renderer ha la sua resa scura (PlantUML `dark`, Mermaid `dark` senza tema nel Sorgente, D2 `darkThemeID`, filtro per DOT ed Excalidraw); export con tema Chiaro di default.
+- [Aggiornamento dell'app](issues/18-aggiornamento-app.md): aggiornamento solo via `brew upgrade --cask` dal tap `mogui/homebrew-tap`; release firmate e notarizzate da GitHub Action su tag; controllo giornaliero dell'ultima release GitHub con banner e comando da copiare.
 
 ## Not yet specified
-
-- Varianti di file Excalidraw (`.excalidraw.svg` / `.excalidraw.png` con la scena incorporata, librerie di elementi).
-- Dettagli dell'export per Formato (es. PDF per Markdown, export della Mappa).
-- Blocchi PlantUML, D2 e Graphviz DOT dentro l'Anteprima Markdown.
-- CLI per aprire file da terminale o da un agent.
-- Conflitti di associazione con altri handler già registrati per le stesse estensioni (es. `.md`).
-- Tema chiaro/scuro dell'app (ne dipende la modalità scura di PlantUML ed Excalidraw) e meccanismo di aggiornamento dell'app.
 
 ## Out of scope
 
@@ -51,4 +50,7 @@ Spec v1 di un editor/viewer macOS personale per singoli Documenti di diagrammi e
 - Markdown WYSIWYG: l'editing Markdown è sorgente più Anteprima.
 - Autocompletamento e LSP per i Formati testuali.
 - [Formati inclusi nella v1](issues/08-formati-v1.md) esclude draw.io (secondo Formato canvas pesante, offline non ufficiale), Marp e rese a slide del Markdown (strumento di presentazione), LikeC4, Nomnoml, WaveDrom, Vega-Lite, Pikchr, Svgbob, DBML, BPMN, Structurizr, tldraw (nicchia, licenza o renderer non embeddabile).
+- `.excalidraw.md` di Obsidian, escluso da [Varianti di file Excalidraw](issues/13-varianti-excalidraw.md): è un file Markdown con la scena incorporata, si apre come Documento Markdown.
+- [CLI hydragram](issues/15-cli-hydragram.md): nessun comando da terminale; `open FILE` e `open -a Hydragram FILE` coprono l'apertura da terminale e da agent.
+- Estensione Quick Look e miniature in Finder, escluse da [Associazione delle estensioni](issues/16-associazione-estensioni.md): componente in più oltre all'app.
 - Distribuzione su Mac App Store: la sandbox ostacola File recenti e renderer esterni.

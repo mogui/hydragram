@@ -64,6 +64,14 @@ _Avoid_: cronologia, file browser, sidebar
 Il pannello richiamato da tastiera per passare da un File recente all'altro e lanciare comandi: l'interfaccia principale dell'app al posto di menu e chrome.
 _Avoid_: launcher, quick open, menu
 
+**Aspetto**:
+Il modo chiaro o scuro dell'app, che segue macOS salvo una scelta globale dell'utente, e con cui si rendono anche le Anteprime.
+_Avoid_: tema (riservato ai temi dei renderer), dark mode
+
+**Libreria**:
+La raccolta globale di elementi Excalidraw riutilizzabili, condivisa da tutti i Documenti Excalidraw e alimentata aprendo file di libreria.
+_Avoid_: library, raccolta, stencil
+
 **Annotazione**:
 Un livello sovrapposto a un Documento (frecce, evidenziazioni, commenti) salvato separatamente, che non modifica il file sorgente.
 _Avoid_: commento, markup
