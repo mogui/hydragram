@@ -1,5 +1,4 @@
 Status: ready-for-agent
-Map: [Hydragram](map.md)
 
 # Hydragram v1
 
@@ -10,6 +9,30 @@ Lavoro ogni giorno con diagrammi testuali (PlantUML, Mermaid, D2, Graphviz DOT),
 ## Solution
 
 Hydragram è un'app macOS personale che apre singoli Documenti di sei Formati: Excalidraw (Formato canvas), PlantUML, Mermaid, D2, Graphviz DOT e Markdown (Formati testuali). Ogni Documento ha una finestra nativa, raggruppabile nei tab di macOS. I Formati testuali mostrano Sorgente e Anteprima affiancate, con syntax highlighting ed errori in linea. Il Layout passa tra solo Anteprima, Affiancato e solo Sorgente, così l'app funziona anche da viewer. Quando il file cambia su disco, il Documento si ricarica da solo e mette in evidenza le righe cambiate. L'interfaccia ruota attorno alla Palette comandi nella barra del titolo, con un chrome minimo. Tutti i renderer girano offline dentro l'app. L'export produce PNG, SVG e PDF, oppure copia negli appunti. L'app segue l'Aspetto chiaro/scuro di macOS e si distribuisce come GitHub release notarizzata, installabile e aggiornabile con un cask Homebrew.
+
+## Vocabolario
+
+I termini in maiuscolo hanno questo significato in tutta la spec, nel codice e nell'interfaccia.
+
+| Termine | Significato |
+|---|---|
+| Documento | Un singolo file aperto nell'app, di un solo Formato. |
+| Formato | Il tipo di contenuto di un Documento: Excalidraw, PlantUML, Mermaid, D2, Graphviz DOT, Markdown. |
+| Formato testuale | Formato il cui Sorgente è testo, editato accanto all'Anteprima: PlantUML, Mermaid, D2, Graphviz DOT, Markdown. |
+| Formato canvas | Formato editato direttamente sul disegno, senza Sorgente visibile: Excalidraw. |
+| Sorgente | Il testo di un Documento in Formato testuale, così come è scritto nel file. |
+| Anteprima | La resa visiva del Sorgente, aggiornata mentre si scrive. |
+| Anteprima testo | L'Anteprima di un Documento Markdown resa come testo formattato. |
+| Mappa | L'Anteprima di un Documento Markdown resa come mappa mentale dei titoli, alternativa all'Anteprima testo. |
+| Layout | La disposizione di un Documento in Formato testuale: solo Anteprima, Affiancato, solo Sorgente. |
+| Opzioni di render | Impostazioni che cambiano l'Anteprima (direzione, tema, motore di layout, aspetto a mano): scritte nel Sorgente quando il Formato sa esprimerle, altrimenti Solo Anteprima. |
+| Modifiche non salvate | Stato di un Documento il cui contenuto in memoria differisce dal file per modifiche fatte nell'app. |
+| Ricarica | L'aggiornamento di un Documento con il contenuto del file cambiato su disco da un altro processo. |
+| Conflitto | Il file cambia su disco mentre il Documento ha Modifiche non salvate. |
+| File recenti | L'elenco dei Documenti aperti di recente: l'unico punto di accesso ai file dentro l'app. |
+| Palette comandi | Il pannello da tastiera per passare tra File recenti e lanciare comandi: l'interfaccia principale dell'app. |
+| Aspetto | Il modo chiaro o scuro dell'app: segue macOS salvo una scelta globale, e vale anche per le Anteprime. |
+| Libreria | La raccolta globale di elementi Excalidraw riutilizzabili, condivisa da tutti i Documenti Excalidraw. |
 
 ## User Stories
 
@@ -140,7 +163,10 @@ Hydragram è un'app macOS personale che apre singoli Documenti di sei Formati: E
 
 ## Implementation Decisions
 
-### Architettura (ADR 0001)
+### Architettura
+
+AppKit dà l'architettura documento nativa e il controllo della barra del titolo; una sola webview per Documento evita di sincronizzare editor e Anteprima a ogni battuta; renderer tutti nella webview danno un unico modello di rendering, nessun binario extra da firmare e gli stessi renderer per i blocchi del Markdown.
+
 
 - Shell Swift + AppKit su `NSDocument`/`NSWindowController`, SwiftUI via `NSHostingView` solo per viste interne. macOS minimo 26 (Tahoe).
 - Una WKWebView per Documento: Sorgente in CodeMirror 6 e Anteprima nella stessa pagina, oppure Excalidraw upstream (`@excalidraw/excalidraw`) per il Formato canvas.
@@ -262,6 +288,4 @@ Hydragram è un'app macOS personale che apre singoli Documenti di sei Formati: E
 - Prototipi da usare come riferimento visivo e di comportamento:
   - [palette-comandi.prototype.html](prototypes/palette-comandi.prototype.html), variante B (`?variant=B`): Palette comandi nella barra del titolo e chrome.
   - [opzioni-render.prototype.html](prototypes/opzioni-render.prototype.html), variante A (`?variant=A`): cassetto Opzioni di render.
-- Ricerche con fonti e misure: [confronto-stack.md](research/confronto-stack.md), [rendering-offline-plantuml-d2.md](research/rendering-offline-plantuml-d2.md), [altri-formati-candidati.md](research/altri-formati-candidati.md), [opzioni-rendering-per-formato.md](research/opzioni-rendering-per-formato.md).
 - Dimensioni attese degli asset: PlantUML TeaVM più Viz.js circa 5-7 MB, D2 WASM circa 42 MB (init circa 330 ms, poi circa 12 ms per render), da caricare in modo lazy.
-- Vocabolario: [GLOSSARY.md](../../GLOSSARY.md). Decisioni di dettaglio: i ticket in [map.md](map.md).
