@@ -20,6 +20,7 @@ Spec v1 di un editor/viewer macOS personale per singoli Documenti di diagrammi e
 - Export in PNG/SVG e copia negli appunti.
 - L'Anteprima Markdown renderizza i blocchi Mermaid.
 - Ricerche: ogni ticket research salva i risultati in `research/<name>.md` accanto alla mappa e li linka dal ticket.
+- Prototipi: stanno in `prototypes/` accanto alla mappa, linkati dal ticket, e vanno inclusi nella spec finale.
 
 ## Decisions so far
 
@@ -28,6 +29,7 @@ Spec v1 di un editor/viewer macOS personale per singoli Documenti di diagrammi e
 - [Altri Formati candidati e loro renderer offline](issues/03-altri-formati-candidati.md): draw.io embeddabile offline come webapp Apache-2.0 (desktop ora GPL-3.0), Graphviz DOT/LikeC4/Nomnoml/WaveDrom/Vega-Lite/Pikchr con renderer JS/WASM permissivi, Structurizr solo Java, bpmn-js con watermark obbligatorio, tldraw con licenza proprietaria; selezione al grilling.
 - [Rendering offline di PlantUML e D2](issues/02-rendering-offline-plantuml-d2.md): PlantUML gira offline come JS TeaVM ufficiale MIT (~5-7 MB, Graphviz via Viz.js WASM, ~8 ms/render in webview), come native-image GPL (142 MB) o su JVM jlink (~46 MB + jar, avvio ~0.6-1 s, processo lungo); Smetana evita `dot`; CheerpJ offline richiede licenza commerciale; D2 (MPL-2.0, senza Graphviz, TALA incluso dalla v0.9) come binario Go da 40 MB (20-70 ms/render) o WASM da 42 MB (~12 ms/render dopo ~330 ms di init).
 - [Modello di salvataggio e ricarica](issues/05-salvataggio-ricarica.md): `Cmd+S` esplicito; Ricarica silenziosa e annullabile con evidenziazione delle righe cambiate; Conflitto via banner Ricarica/Mantieni le mie; viewer come Layout per file, senza modalità read-only; ultimo render valido su errore.
+- [Palette comandi e chrome minimo](issues/06-palette-comandi-chrome.md): Palette comandi nella barra del titolo (`⌘K`, `>` per i comandi); titolo con pillola di stato, Layout a tre stati, pulsante Esporta e pallino errori; banner per Conflitto ed eliminazione; nessuna toolbar.
 
 ## Not yet specified
 
