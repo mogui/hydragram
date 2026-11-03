@@ -1,0 +1,36 @@
+import AppKit
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        _ = NSDocumentController.shared
+        NSApp.mainMenu = mainMenu()
+    }
+
+    private func mainMenu() -> NSMenu {
+        let menu = NSMenu()
+        let appItem = NSMenuItem()
+        appItem.submenu = NSMenu(title: "Hydragram")
+        appItem.submenu?.addItem(withTitle: "Esci da Hydragram", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(appItem)
+
+        let fileItem = NSMenuItem()
+        fileItem.submenu = NSMenu(title: "File")
+        fileItem.submenu?.addItem(withTitle: "Apri...", action: #selector(NSDocumentController.openDocument(_:)), keyEquivalent: "o")
+        fileItem.submenu?.addItem(withTitle: "Chiudi", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        fileItem.submenu?.addItem(withTitle: "Salva", action: #selector(NSDocument.save(_:)), keyEquivalent: "s")
+        menu.addItem(fileItem)
+
+        let editItem = NSMenuItem()
+        editItem.submenu = NSMenu(title: "Modifica")
+        editItem.submenu?.addItem(withTitle: "Annulla", action: Selector(("undo:")), keyEquivalent: "z")
+        editItem.submenu?.addItem(withTitle: "Ripeti", action: Selector(("redo:")), keyEquivalent: "Z")
+        editItem.submenu?.addItem(.separator())
+        editItem.submenu?.addItem(withTitle: "Taglia", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editItem.submenu?.addItem(withTitle: "Copia", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editItem.submenu?.addItem(withTitle: "Incolla", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editItem.submenu?.addItem(withTitle: "Seleziona tutto", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        menu.addItem(editItem)
+        return menu
+    }
+}

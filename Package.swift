@@ -1,0 +1,12 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "Hydragram",
+    platforms: [.macOS("26.0")],
+    targets: [
+        .target(name: "HydragramCore"),
+        .executableTarget(name: "Hydragram", dependencies: ["HydragramCore"]),
+        .testTarget(name: "HydragramCoreTests", dependencies: ["HydragramCore"]),
+    ]
+)
