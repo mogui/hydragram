@@ -701,3 +701,234 @@ test("a Mermaid Sorgente with the Opzioni di render written renders without erro
   await expect.poll(async () => ((await sentToHost(page)) as any[]).filter((m) => m.type === "renderState").at(-1)).toEqual({ type: "renderState", ok: true });
   await expect(anteprima(page).locator("svg")).toContainText("Beta");
 });
+
+test("a loaded PlantUML Documento reports its Opzioni di render, defaults included", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\nA -> B\n@enduml");
+
+  await expect.poll(() => lastRenderOptions(page)).toEqual({
+    type: "renderOptions",
+    values: { direzione: "top to bottom", tema: "_none_", aspettoAMano: false },
+    disabled: {},
+  });
+});
+
+test("setting the PlantUML direction inserts it after @startuml, changing it edits the line, and top to bottom stays written", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\nclass A\nA --> B\n@enduml");
+
+  await setRenderOption(page, "direzione", "left to right");
+  await expect.poll(() => lastContent(page)).toBe("@startuml\nleft to right direction\nclass A\nA --> B\n@enduml");
+  expect((await lastRenderOptions(page)).values.direzione).toBe("left to right");
+
+  await setRenderOption(page, "direzione", "top to bottom");
+  await expect.poll(() => lastContent(page)).toBe("@startuml\ntop to bottom direction\nclass A\nA --> B\n@enduml");
+});
+
+test("the PlantUML theme is read from the last !theme, changed there, and resetting it removes every !theme line", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\n!theme amiga\nA -> B\n!theme mars\n@enduml");
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { tema: "mars" } });
+
+  await setRenderOption(page, "tema", "sketchy");
+  await expect.poll(() => lastContent(page)).toBe("@startuml\n!theme amiga\nA -> B\n!theme sketchy\n@enduml");
+
+  await setRenderOption(page, "tema", "_none_");
+  await expect.poll(() => lastContent(page)).toBe("@startuml\nA -> B\n@enduml");
+});
+
+test("PlantUML aspetto a mano writes skinparam handwritten after @startuml and turning it off removes it", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\n!theme mars\nA -> B\n@enduml");
+
+  await setRenderOption(page, "aspettoAMano", true);
+  await expect.poll(() => lastContent(page)).toBe("@startuml\nskinparam handwritten true\n!theme mars\nA -> B\n@enduml");
+  expect((await lastRenderOptions(page)).values.aspettoAMano).toBe(true);
+
+  await setRenderOption(page, "aspettoAMano", false);
+  await expect.poll(() => lastContent(page)).toBe("@startuml\n!theme mars\nA -> B\n@enduml");
+});
+
+test("a PlantUML Sorgente with the Opzioni di render written renders without error", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\nclass Alpha\nAlpha --> Beta\n@enduml");
+
+  for (const [id, value] of [["tema", "sketchy"], ["aspettoAMano", true], ["direzione", "left to right"]] as const) {
+    await setRenderOption(page, id, value);
+  }
+
+  await expect.poll(() => lastContent(page)).toBe(
+    "@startuml\nleft to right direction\nskinparam handwritten true\n!theme sketchy\nclass Alpha\nAlpha --> Beta\n@enduml",
+  );
+  await expect.poll(() => lastRenderState(page)).toEqual({ type: "renderState", ok: true });
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+});
+
+test("a loaded DOT Documento reports its Opzioni di render, defaults included", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  a -> b\n}");
+
+  await expect.poll(() => lastRenderOptions(page)).toEqual({
+    type: "renderOptions",
+    values: { direzione: "TB", motoreDiLayout: "dot" },
+    disabled: {},
+  });
+});
+
+test("setting the DOT rankdir inserts it after digraph {, with the statements' indentation, and changing it keeps the written style", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph G {\n    a -> b\n}");
+
+  await setRenderOption(page, "direzione", "LR");
+  await expect.poll(() => lastContent(page)).toBe("digraph G {\n    rankdir=LR\n    a -> b\n}");
+
+  await load(page, "dot", 'digraph G {\n  rankdir = "BT";\n  subgraph s { rankdir=LR }\n  a -> b\n}');
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { direzione: "BT" } });
+  await setRenderOption(page, "direzione", "RL");
+  await expect.poll(() => lastContent(page)).toBe('digraph G {\n  rankdir = "RL";\n  subgraph s { rankdir=LR }\n  a -> b\n}');
+  await setRenderOption(page, "direzione", "TB");
+  await expect.poll(() => lastContent(page)).toBe('digraph G {\n  rankdir = "TB";\n  subgraph s { rankdir=LR }\n  a -> b\n}');
+});
+
+test("the DOT layout is inserted at the top, and resetting it to dot removes the line", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  a -> b\n}");
+
+  await setRenderOption(page, "motoreDiLayout", "neato");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  layout=neato\n  a -> b\n}");
+  await setRenderOption(page, "motoreDiLayout", "circo");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  layout=circo\n  a -> b\n}");
+  await setRenderOption(page, "motoreDiLayout", "dot");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  a -> b\n}");
+});
+
+test("DOT attributes inside graph [ ] are changed there, and resetting the last one removes the empty graph []", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  graph [rankdir=LR, layout=fdp];\n  a -> b\n}");
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { direzione: "LR", motoreDiLayout: "fdp" } });
+
+  await setRenderOption(page, "direzione", "BT");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  graph [rankdir=BT, layout=fdp];\n  a -> b\n}");
+  await setRenderOption(page, "motoreDiLayout", "dot");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  graph [rankdir=BT];\n  a -> b\n}");
+
+  await load(page, "dot", "digraph {\n  graph [layout=twopi]\n  a -> b\n}");
+  await setRenderOption(page, "motoreDiLayout", "dot");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  a -> b\n}");
+});
+
+test("a DOT graph written on one line is split after { to insert the attribute", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph { a -> b }");
+
+  await setRenderOption(page, "direzione", "LR");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  rankdir=LR\n  a -> b }");
+});
+
+test("a DOT Sorgente with the Opzioni di render written renders without error", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alpha -> Beta\n}");
+
+  await setRenderOption(page, "direzione", "LR");
+  await setRenderOption(page, "motoreDiLayout", "neato");
+
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  layout=neato\n  rankdir=LR\n  Alpha -> Beta\n}");
+  await expect.poll(() => lastRenderState(page)).toEqual({ type: "renderState", ok: true });
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+});
+
+test("a loaded D2 Documento reports its Opzioni di render, defaults included", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "a -> b");
+
+  await expect.poll(() => lastRenderOptions(page)).toEqual({
+    type: "renderOptions",
+    values: { direzione: "down", motoreDiLayout: "dagre", tema: "Neutral Default", aspettoAMano: false },
+    disabled: {},
+  });
+});
+
+test("setting the D2 direction inserts direction: at the top, changes it in place, and down stays written", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "x: {\n  direction: left\n  a -> b\n}");
+
+  await setRenderOption(page, "direzione", "right");
+  await expect.poll(() => lastContent(page)).toBe("direction: right\nx: {\n  direction: left\n  a -> b\n}");
+  await setRenderOption(page, "direzione", "down");
+  await expect.poll(() => lastContent(page)).toBe("direction: down\nx: {\n  direction: left\n  a -> b\n}");
+  expect((await lastRenderOptions(page)).values.direzione).toBe("down");
+});
+
+test("D2 aspetto a mano and motore di layout create vars.d2-config at the top, and resetting them removes the containers", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "a -> b");
+
+  await setRenderOption(page, "aspettoAMano", true);
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    sketch: true\n  }\n}\na -> b");
+  await setRenderOption(page, "motoreDiLayout", "elk");
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    layout-engine: elk\n    sketch: true\n  }\n}\na -> b");
+  await setRenderOption(page, "motoreDiLayout", "tala");
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    layout-engine: tala\n    sketch: true\n  }\n}\na -> b");
+  expect((await lastRenderOptions(page)).values).toMatchObject({ motoreDiLayout: "tala", aspettoAMano: true });
+
+  await setRenderOption(page, "aspettoAMano", false);
+  await setRenderOption(page, "motoreDiLayout", "dagre");
+  await expect.poll(() => lastContent(page)).toBe("a -> b");
+});
+
+test("a D2 d2-config goes into the existing vars and leaves the other vars alone", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "vars: {\n  colore: blu\n}\na -> b");
+
+  await setRenderOption(page, "aspettoAMano", true);
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    sketch: true\n  }\n  colore: blu\n}\na -> b");
+  await setRenderOption(page, "aspettoAMano", false);
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  colore: blu\n}\na -> b");
+});
+
+test("the D2 theme is chosen by name and written as theme-id, an id outside the catalog is shown as its number", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "a -> b");
+
+  await setRenderOption(page, "tema", "Grape Soda");
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    theme-id: 6\n  }\n}\na -> b");
+  expect((await lastRenderOptions(page)).values.tema).toBe("Grape Soda");
+  await setRenderOption(page, "tema", "Neutral Default");
+  await expect.poll(() => lastContent(page)).toBe("a -> b");
+
+  await load(page, "d2", "vars: {\n  d2-config: {\n    theme-id: 200\n  }\n}\na -> b");
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { tema: "200" } });
+  await setRenderOption(page, "tema", "C4");
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    theme-id: 303\n  }\n}\na -> b");
+});
+
+test("a D2 d2-config written on one line is read, and rewritten in block form with the same keys on the first change", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "vars: { d2-config: { sketch: true; theme-id: 4 } }\na -> b");
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { aspettoAMano: true, tema: "Cool Classics" } });
+
+  await setRenderOption(page, "motoreDiLayout", "elk");
+  await expect.poll(() => lastContent(page)).toBe(
+    "vars: {\n  d2-config: {\n    layout-engine: elk\n    sketch: true\n    theme-id: 4\n  }\n}\na -> b",
+  );
+
+  await load(page, "d2", "vars: {\n  d2-config: { layout-engine: elk }\n}\na -> b");
+  await setRenderOption(page, "aspettoAMano", true);
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    sketch: true\n    layout-engine: elk\n  }\n}\na -> b");
+});
+
+test("a D2 Sorgente with the Opzioni di render written renders without error, tala included", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "Alpha -> Beta");
+
+  for (const [id, value] of [["tema", "Terminal"], ["aspettoAMano", true], ["motoreDiLayout", "tala"], ["direzione", "right"]] as const) {
+    await setRenderOption(page, id, value);
+  }
+
+  await expect.poll(() => lastContent(page)).toBe(
+    "direction: right\nvars: {\n  d2-config: {\n    layout-engine: tala\n    sketch: true\n    theme-id: 300\n  }\n}\nAlpha -> Beta",
+  );
+  await expect.poll(() => lastRenderState(page), { timeout: 30_000 }).toEqual({ type: "renderState", ok: true });
+  // The Terminal theme written in the Sorgente renders the labels in capitals.
+  await expect(anteprima(page).locator("> svg")).toContainText("BETA");
+});

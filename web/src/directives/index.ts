@@ -1,4 +1,7 @@
+import { d2Directives } from "./d2";
+import { dotDirectives } from "./dot";
 import { mermaidDirectives } from "./mermaid";
+import { plantumlDirectives } from "./plantuml";
 
 export type RenderOptionValue = string | boolean;
 
@@ -12,4 +15,7 @@ export interface Directives {
 
 export const directives: Partial<Record<string, Directives>> = {
   mermaid: mermaidDirectives,
+  plantuml: plantumlDirectives,
+  dot: dotDirectives,
+  d2: d2Directives,
 };
