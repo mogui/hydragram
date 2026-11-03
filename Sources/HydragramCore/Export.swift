@@ -4,9 +4,14 @@ import Foundation
 public enum TipoExport: String, CaseIterable, Sendable {
     case png, svg
 
-    /// The file name proposed in the save panel: the Documento's name with the export extension.
-    public func nomeProposto(for fileURL: URL?) -> String {
-        "\(fileURL?.deletingPathExtension().lastPathComponent ?? "Senza titolo").\(rawValue)"
+    /// The file name proposed in the save panel: the Documento's name without its Formato extension, with the export
+    /// extension; `incorporaScena` proposes the Excalidraw image variant (`.excalidraw.png`, `.excalidraw.svg`).
+    public func nomeProposto(for fileURL: URL?, incorporaScena: Bool = false) -> String {
+        var name = fileURL?.lastPathComponent ?? "Senza titolo"
+        if let ext = Format.allCases.flatMap(\.extensions).filter({ name.lowercased().hasSuffix(".\($0)") }).max(by: { $0.count < $1.count }) {
+            name.removeLast(ext.count + 1)
+        }
+        return "\(name).\(incorporaScena ? "excalidraw." : "")\(rawValue)"
     }
 }
 
@@ -14,20 +19,23 @@ extension Format {
     /// Registro dei Formati: the exports of this Formato, in menu order.
     public var exports: [TipoExport] {
         switch self {
-        case .plantuml, .mermaid, .d2, .dot: [.png, .svg]
-        case .excalidraw, .markdown: []
+        case .plantuml, .mermaid, .d2, .dot, .excalidraw: [.png, .svg]
+        case .markdown: []
         }
     }
 }
 
-/// The settings of the save panel accessory remembered per export type. `scala` applies to PNG only.
+/// The settings of the save panel accessory remembered per export type. `scala` applies to PNG only,
+/// `incorporaScena` (the Excalidraw scene embedded in the image) to Excalidraw only.
 public struct ImpostazioniTipoExport: Equatable, Sendable {
     public var scala: Int
     public var sfondoTrasparente: Bool
+    public var incorporaScena: Bool
 
-    public init(scala: Int, sfondoTrasparente: Bool) {
+    public init(scala: Int, sfondoTrasparente: Bool, incorporaScena: Bool = false) {
         self.scala = scala
         self.sfondoTrasparente = sfondoTrasparente
+        self.incorporaScena = incorporaScena
     }
 }
 
@@ -45,9 +53,15 @@ public final class ImpostazioniExport {
     public subscript(tipo: TipoExport) -> ImpostazioniTipoExport {
         get {
             let saved = store.dictionary(forKey: Self.key(tipo))
-            return ImpostazioniTipoExport(scala: saved?["scala"] as? Int ?? 2, sfondoTrasparente: saved?["sfondoTrasparente"] as? Bool ?? false)
+            return ImpostazioniTipoExport(
+                scala: saved?["scala"] as? Int ?? 2, sfondoTrasparente: saved?["sfondoTrasparente"] as? Bool ?? false,
+                incorporaScena: saved?["incorporaScena"] as? Bool ?? false
+            )
         }
-        set { store.set(["scala": newValue.scala, "sfondoTrasparente": newValue.sfondoTrasparente], forKey: Self.key(tipo)) }
+        set {
+            let saved: [String: Any] = ["scala": newValue.scala, "sfondoTrasparente": newValue.sfondoTrasparente, "incorporaScena": newValue.incorporaScena]
+            store.set(saved, forKey: Self.key(tipo))
+        }
     }
 
     public var tema: Aspetto {

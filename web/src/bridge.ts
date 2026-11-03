@@ -12,7 +12,9 @@ export type PageMessage =
   /** The file cannot be opened (an Excalidraw file without a valid scene). */
   | { type: "openError"; message: string }
   /** The user changed the Libreria in a Documento Excalidraw: the whole Libreria, as v2 library items. */
-  | { type: "libreriaChanged"; items: unknown[] };
+  | { type: "libreriaChanged"; items: unknown[] }
+  /** Stato della selezione Excalidraw: how many elements are selected. */
+  | { type: "selezione"; elementi: number };
 
 /** Layout of a Documento in Formato testuale: solo Anteprima, Affiancato, solo Sorgente. */
 export type Layout = "anteprima" | "affiancato" | "sorgente";
@@ -55,6 +57,10 @@ export interface ExportArgs {
   scala: number;
   sfondoTrasparente: boolean;
   tema: Aspetto;
+  /** Excalidraw only: the scene embedded in the image (`.excalidraw.png`/`.excalidraw.svg`). */
+  incorporaScena: boolean;
+  /** Excalidraw only: only the selected elements. */
+  soloSelezione: boolean;
 }
 
 /** Byte esportati, base64-encoded, or the render error that rejects the export. */
