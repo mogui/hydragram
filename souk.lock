@@ -1,144 +1,177 @@
 version: 1
-generated_by: souk 1.3.1
+generated_by: souk 1.4.0
 skills_dir: .claude/skills
 rules_dir: .claude/rules
 sources:
+    - url: github.com/dietrichgebert/ponytail
+      ref: HEAD
+      resolved: 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846
     - url: github.com/mattpocock/skills
       ref: HEAD
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
 skills:
     - name: ask-matt
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/ask-matt
       digest: sha256:74b4a69fa2af67b7095cc453430ec79f79cc7e2cacaf2bb02c3d455716ddcab0
     - name: code-review
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/code-review
-      digest: sha256:2c83180ca79eb3ac1922082cb3d38dd7ab56dd307ea8d9d8951bb6c86fbc8fc0
+      digest: sha256:a7304922af183efdcfdae79139c9360077165dfe553271d57fa15cdb5e15d05a
     - name: codebase-design
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/codebase-design
-      digest: sha256:befff01fec0cc51caa4c47ad0e018f9e6265a0c6f0ddffce06995a50d4167e88
+      digest: sha256:5a6b479fd156f6a5e1c2f33e5a74d12d40cfc967a5b24dcc17611205c05b7b97
     - name: diagnosing-bugs
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/diagnosing-bugs
       digest: sha256:c2fa1098cd85098782ea06c12eca84a5ca293594afcaf5d42b6a033dfb606af1
     - name: domain-modeling
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/domain-modeling
       digest: sha256:074ac682608dd2e24322c6108fcb8977ef65fa9a3b3b550d681684537a1f75af
     - name: grill-me
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/productivity/grill-me
       digest: sha256:fd4d00b99126f9506234e63777e3b50aac1a8e2d0daca29057f7533a86da0ddd
     - name: grill-with-docs
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/grill-with-docs
       digest: sha256:21a823c501360b262c15cf5cd24c6d3e281ed719a3dca20abb6bdb37f88ca512
     - name: grilling
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/productivity/grilling
-      digest: sha256:8d02240f7128af4252a9cba7c4b910e2e8136a2d433b186765cfa2ac33c37833
+      digest: sha256:77de377c5122285ebbdc58d9c94a0b1f83507538314f6cad58a568ef1d414129
     - name: handoff
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/productivity/handoff
       digest: sha256:274f24b59df3b03859149a606635ddda0055861d9244d76554de205604524c04
     - name: implement
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/implement
       digest: sha256:4b9f1f5a83c7b682cb0c63133c2cf060724f10926f64900ce1550c50fbdc5707
     - name: implement-spec
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/implement-spec
-      digest: sha256:c5bf73524ad6d7f219a6c958d2036d1860ea62650ec85d612f32fe8a68c413ea
+      digest: sha256:432fdc9105141e0b4740386ded97d9e475131fe5f26fd4b935325da952f09669
     - name: improve-codebase-architecture
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/improve-codebase-architecture
-      digest: sha256:c21dfdb97d404355a7e0e7522405865f1f0bcd9b1270ec2615e16cbef10b78b1
+      digest: sha256:4472f3ca40f49aa8e7b57f692cfeb14b5d52ef357cdb821eb359b3806b41422b
+    - name: ponytail
+      source: github.com/dietrichgebert/ponytail
+      resolved: 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846
+      path: skills/ponytail
+      digest: sha256:49035c7bbf4e61a0e3d97ad23e9c15c0e8be3213e0b67947ede1cea77859889f
+    - name: ponytail-audit
+      source: github.com/dietrichgebert/ponytail
+      resolved: 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846
+      path: skills/ponytail-audit
+      digest: sha256:ead55022a95940e106ff115c626aa5966b3b8e9272103f9d2133b3626ff64e24
+    - name: ponytail-debt
+      source: github.com/dietrichgebert/ponytail
+      resolved: 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846
+      path: skills/ponytail-debt
+      digest: sha256:fd89b797329fb2984c41026cc4bcc4a3b86b6003a501c85d4c7a4747bf3ac023
+    - name: ponytail-gain
+      source: github.com/dietrichgebert/ponytail
+      resolved: 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846
+      path: skills/ponytail-gain
+      digest: sha256:8297c2bfd34e8fbd253a3e978dcf5d9e60c24096f3ebc24f34f61af605e714ad
+    - name: ponytail-help
+      source: github.com/dietrichgebert/ponytail
+      resolved: 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846
+      path: skills/ponytail-help
+      digest: sha256:8159395643d15a2a1d1099d2599f7a030aec98d0c764e39862eacc1b570ebbb4
+    - name: ponytail-review
+      source: github.com/dietrichgebert/ponytail
+      resolved: 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846
+      path: skills/ponytail-review
+      digest: sha256:48a0f774597a395a1e12e35eaec09927e3007dd3be9b6d7b3a84dc30798b35c5
     - name: pr
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/pr
       digest: sha256:99f6a0a55e002dd5e757b4fda7a140a94bfd290d87bddf0b2a7aed2e15627a62
     - name: prototype
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/prototype
       digest: sha256:e63b0bb20fb7b7d9ebb5dbe2a7ec77b6eae344f08208a345c749621544eb9a9e
     - name: research
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/research
-      digest: sha256:e3d821d9823ad289989169fdadd0232b1acf6e336e90bc27d222a5202207e2e2
+      digest: sha256:23b9ba02b9d0e951a5faf2f6b342ab652818f8b22acb92854c6f7c61cc7da7d1
     - name: retro
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/retro
       digest: sha256:3f7121d65241c3bf17364fdc354a2870c89db14f825b05c215087304543e51a3
     - name: setup-matt-pocock-skills
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/setup-matt-pocock-skills
-      digest: sha256:96330fff2b2974b8a718777790eab1d76b6776ae4f623b80bdf6701b6a518744
+      digest: sha256:c22ce6416311692516ac894056dc70e50dd3df5498addbe50bfda03272e07b5c
     - name: tdd
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/tdd
       digest: sha256:21fb82d5a16f5cad2fc88e5f21ef49add65662a26a22f50b49e4f20b6ff7d9f9
     - name: teach
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/productivity/teach
       digest: sha256:e9c361a8ffcc52a97bf3b5b508b1096617a0cd56f52f45dfa116fc1726c09ef6
     - name: to-questionnaire
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/productivity/to-questionnaire
       digest: sha256:ea49d48a206745eb2820db4e5fde5fc6055de71283bc5f803c79ec14658ca3f3
     - name: to-spec
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/to-spec
       digest: sha256:e4e33089f41099749402786e7eb9e7f12362464122d18409389c051f6c596ca6
     - name: to-tickets
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/to-tickets
       digest: sha256:019c3907f054cf82c9634dc94e038f66752eac3971d2e94a7d71388bd13189de
     - name: triage
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/triage
       digest: sha256:7a9fea696e8e3887f782767b3c9b9dafd4ee2d15db060bced781ac61df08418c
     - name: wait-what
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/productivity/wait-what
       digest: sha256:7c8d501968f6cc15b0d8ddf8e84d5963d6667c1f45828583f62e23c98130db3e
     - name: wayfinder
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/wayfinder
-      digest: sha256:bb043aa2062228552212e5b4856afbc1c50d3ee088a662601ad4de2ac38aea7b
+      digest: sha256:835dc9c6e85b5071ab59f7b2f25333554318ecb2a401ca1721fd60ceccdc9f38
     - name: wizard
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/engineering/wizard
       digest: sha256:480302fe5c8c7a27a3a044eccca96173d656e1e2099d03576b1a5be271ad5505
     - name: writing-for-agents
       source: github.com/mattpocock/skills
-      resolved: 5beb35b040e3de97e54fa9e386d7e42d15c295c2
+      resolved: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
       path: skills/productivity/writing-for-agents
       digest: sha256:719f190dbfca5e3a89c482fb683f495b371095789f4bf7238e5ebbf9b572072e
