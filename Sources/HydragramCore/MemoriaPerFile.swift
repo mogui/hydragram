@@ -37,6 +37,12 @@ public final class MemoriaPerFile {
         store.set(entries, forKey: Self.key)
     }
 
+    func move(from old: URL, to new: URL) {
+        var entries = store.dictionary(forKey: Self.key) ?? [:]
+        entries[Self.path(of: new)] = entries.removeValue(forKey: Self.path(of: old))
+        store.set(entries, forKey: Self.key)
+    }
+
     private func entry(for file: URL) -> [String: Any] {
         store.dictionary(forKey: Self.key)?[Self.path(of: file)] as? [String: Any] ?? [:]
     }

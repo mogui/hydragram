@@ -4,9 +4,11 @@ import XCTest
 
 @MainActor
 private final class FakeWatcher: FileWatcher {
-    private var onChange: ((Data) -> Void)?
-    func start(onChange: @escaping @MainActor (Data) -> Void) { self.onChange = onChange }
-    func fileChanged(_ content: String) { onChange?(Data(content.utf8)) }
+    private var onEvent: ((FileEvent) -> Void)?
+    func start(onEvent: @escaping @MainActor (FileEvent) -> Void) { self.onEvent = onEvent }
+    func fileChanged(_ content: String) { onEvent?(.changed(Data(content.utf8))) }
+    func fileDeleted() { onEvent?(.deleted) }
+    func fileMoved(to url: URL) { onEvent?(.moved(url)) }
 }
 
 @MainActor
@@ -75,7 +77,7 @@ final class DocumentSessionTests: XCTestCase {
         XCTAssertEqual(session.content, "v4")
     }
 
-    func testFileChangedWithModificheNonSalvateKeepsTheLocalContent() {
+    func testFileChangedWithModificheNonSalvateIsAConflittoThatKeepsTheLocalContent() {
         let session = session("v1")
         session.userEdited("mine")
         XCTAssertTrue(session.isModified)
@@ -86,6 +88,7 @@ final class DocumentSessionTests: XCTestCase {
         XCTAssertEqual(reloads, [])
         XCTAssertEqual(session.content, "mine")
         XCTAssertTrue(session.isModified)
+        XCTAssertEqual(session.banner, .conflitto)
     }
 
     func testUndoOfARicaricaReturnsToThePreviousContentAsModificheNonSalvate() {
@@ -118,5 +121,141 @@ final class DocumentSessionTests: XCTestCase {
         }
 
         XCTAssertEqual(reloads.map(\.changedLines), [[3, 4]])
+    }
+
+    private func conflitto() -> DocumentSession {
+        let session = session("v1")
+        session.userEdited("mine")
+        watcher.fileChanged("theirs")
+        clock.advance(by: .milliseconds(150))
+        return session
+    }
+
+    func testRicaricaInAConflittoDiscardsTheLocalContent() {
+        let session = conflitto()
+
+        session.reloadFromDisk()
+
+        XCTAssertEqual(session.content, "theirs")
+        XCTAssertFalse(session.isModified)
+        XCTAssertNil(session.banner)
+        XCTAssertEqual(reloads.map(\.content), ["theirs"])
+    }
+
+    func testMantieniLeMieKeepsTheLocalContentAndTheNextSaveOverwritesTheFile() {
+        let session = conflitto()
+
+        session.keepMine()
+        XCTAssertNil(session.banner)
+        XCTAssertEqual(session.content, "mine")
+        XCTAssertTrue(session.isModified)
+
+        session.saved()
+        watcher.fileChanged("mine")
+        clock.advance(by: .milliseconds(150))
+
+        XCTAssertFalse(session.isModified)
+        XCTAssertNil(session.banner)
+        XCTAssertEqual(reloads, [])
+    }
+
+    func testSavingInAConflittoKeepsTheLocalContent() {
+        let session = conflitto()
+
+        session.saved()
+
+        XCTAssertNil(session.banner)
+        XCTAssertEqual(session.content, "mine")
+        XCTAssertFalse(session.isModified)
+    }
+
+    func testDeletedFileKeepsTheContentAsModificheNonSalvateWithTheFileEliminatoBanner() {
+        let session = session("v1")
+
+        watcher.fileDeleted()
+        clock.advance(by: .milliseconds(150))
+
+        XCTAssertEqual(session.banner, .fileEliminato)
+        XCTAssertEqual(session.content, "v1")
+        XCTAssertTrue(session.isModified)
+        XCTAssertEqual(reloads, [])
+    }
+
+    func testSavingADeletedFileRecreatesIt() {
+        let session = session("v1")
+        watcher.fileDeleted()
+        clock.advance(by: .milliseconds(150))
+
+        session.saved()
+        watcher.fileChanged("v1")
+        clock.advance(by: .milliseconds(150))
+
+        XCTAssertNil(session.banner)
+        XCTAssertFalse(session.isModified)
+        XCTAssertEqual(reloads, [])
+    }
+
+    func testDeletionFollowedByANewFileWithin150msIsAModification() {
+        let session = session("v1")
+
+        watcher.fileDeleted()
+        clock.advance(by: .milliseconds(50))
+        watcher.fileChanged("v2")
+        clock.advance(by: .milliseconds(150))
+
+        XCTAssertNil(session.banner)
+        XCTAssertEqual(session.content, "v2")
+        XCTAssertEqual(reloads.map(\.content), ["v2"])
+    }
+
+    func testADeletedFileRecreatedByAnotherProcessWithOtherContentIsAConflitto() {
+        let session = session("v1")
+        watcher.fileDeleted()
+        clock.advance(by: .milliseconds(150))
+
+        watcher.fileChanged("theirs")
+        clock.advance(by: .milliseconds(150))
+
+        XCTAssertEqual(session.banner, .conflitto)
+        XCTAssertEqual(session.content, "v1")
+    }
+
+    func testADeletedFileRecreatedWithTheSameContentIsClean() {
+        let session = session("v1")
+        watcher.fileDeleted()
+        clock.advance(by: .milliseconds(150))
+
+        watcher.fileChanged("v1")
+        clock.advance(by: .milliseconds(150))
+
+        XCTAssertNil(session.banner)
+        XCTAssertFalse(session.isModified)
+    }
+
+    func testRenamedFileIsFollowed() {
+        let session = session("v1")
+        var moves: [URL] = []
+        session.onMoved = { moves.append($0) }
+        let renamed = URL(fileURLWithPath: "/tmp/renamed.mmd")
+
+        watcher.fileMoved(to: renamed)
+        watcher.fileChanged("v2")
+        clock.advance(by: .milliseconds(150))
+
+        XCTAssertEqual(moves, [renamed])
+        XCTAssertNil(session.banner)
+        XCTAssertEqual(reloads.map(\.content), ["v2"])
+    }
+
+    func testRicaricaDaDiscoDiscardsModificheNonSalvate() {
+        let session = session("graph TD\nA-->B")
+        session.userEdited("graph TD\nA-->X")
+
+        session.reloadFromDisk()
+
+        XCTAssertEqual(session.content, "graph TD\nA-->B")
+        XCTAssertFalse(session.isModified)
+        XCTAssertEqual(reloads.map(\.content), ["graph TD\nA-->B"])
+        XCTAssertEqual(reloads.map(\.changedLines), [[2]])
     }
 }

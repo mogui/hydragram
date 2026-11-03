@@ -13,6 +13,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private let pill = TitlePill()
     private let layoutControl = NSSegmentedControl()
     private let status = StatusDot()
+    private let banner = BannerView()
     private var layout: Layout = .affiancato
     private var palette: PalettePanel?
     /// Excalidraw and Documenti without Sorgente have no Layout.
@@ -32,7 +33,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         )
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
-        window.contentView = webView
+        let content = NSStackView(views: [banner, webView])
+        content.orientation = .vertical
+        content.spacing = 0
+        content.alignment = .width
+        banner.isHidden = true
+        window.contentView = content
         window.tabbingMode = .automatic
         window.center()
         super.init(window: window)
@@ -45,9 +51,18 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         // Ricarica runs in the background too: no focus, notification or badge.
         document.session?.onReload = { [weak self] reload in
             self?.webView.evaluateJavaScript(HostCall.reload(content: reload.content, changedLines: reload.changedLines))
-            self?.hydragramDocument?.didReload()
+            self?.hydragramDocument?.syncModificheNonSalvate()
         }
         NotificationCenter.default.addObserver(self, selector: #selector(aspettoChanged), name: .aspettoChanged, object: nil)
+        document.session?.onBannerChange = { [weak self] in self?.showBanner() }
+        document.session?.onMoved = { [weak self] url in
+            guard let self, let document = hydragramDocument else { return }
+            document.didMove(to: url)
+            pill.show(format: document.format, fileURL: url)
+        }
+        banner.onReload = { [weak self] in self?.reloadFromDisk(nil) }
+        banner.onKeepMine = { [weak self] in self?.hydragramDocument?.session?.keepMine() }
+        banner.onSave = { [weak self] in self?.hydragramDocument?.save(nil) }
         webView.load(URLRequest(url: URL(string: "\(AppSchemeHandler.scheme)://pagina/index.html")!))
     }
 
@@ -132,6 +147,20 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         pill.showModified(dirtyFlag)
     }
 
+    // MARK: Conflitto e File eliminato
+
+    private func showBanner() {
+        let current = hydragramDocument?.session?.banner
+        banner.show(current)
+        pill.showConflitto(current == .conflitto)
+        hydragramDocument?.syncModificheNonSalvate()
+    }
+
+    /// Ricarica: discards Modifiche non salvate; Cmd+Z in the Sorgente brings them back.
+    @objc func reloadFromDisk(_ sender: Any?) {
+        hydragramDocument?.session?.reloadFromDisk()
+    }
+
     // MARK: Layout
 
     private func apply(_ newLayout: Layout) {
@@ -189,6 +218,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         switch command {
         case .layoutAnteprima, .layoutAffiancato, .layoutSorgente, .layoutSuccessivo: hasLayout
         case .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti: hydragramDocument?.fileURL != nil
+        case .ricaricaDaDisco:
+            hydragramDocument?.fileURL != nil && hydragramDocument?.session.map { $0.banner != .fileEliminato } == true
         case .salva, .nuovoDocumento, .apri, .aspettoSistema, .aspettoChiaro, .aspettoScuro: true
         }
     }
@@ -220,6 +251,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
         case #selector(showPalette(_:)), #selector(showPaletteCommands(_:)): return true
+        case #selector(reloadFromDisk(_:)): return isAvailable(.ricaricaDaDisco)
         case #selector(showInFinder(_:)): return isAvailable(.mostraNelFinder)
         case #selector(copyFilePath(_:)): return isAvailable(.copiaPercorso)
         case #selector(removeFromFileRecenti(_:)): return isAvailable(.rimuoviDaiFileRecenti)
@@ -324,6 +356,65 @@ private final class TitlePill: NSStackView {
 
     func showModified(_ modified: Bool) {
         modifiedLabel.isHidden = !modified
+    }
+
+    /// Amber in a Conflitto.
+    func showConflitto(_ conflitto: Bool) {
+        wantsLayer = true
+        layer?.cornerRadius = 6
+        layer?.backgroundColor = conflitto ? NSColor.systemOrange.withAlphaComponent(0.35).cgColor : nil
+    }
+}
+
+/// Banner under the title bar: Conflitto or File eliminato, with its actions.
+private final class BannerView: NSStackView {
+    private let message = NSTextField(labelWithString: "")
+    private let reloadButton = NSButton(title: "Ricarica", target: nil, action: nil)
+    private let keepMineButton = NSButton(title: "Mantieni le mie", target: nil, action: nil)
+    private let saveButton = NSButton(title: "Salva per ricrearlo ⌘S", target: nil, action: nil)
+    var onReload: (() -> Void)?
+    var onKeepMine: (() -> Void)?
+    var onSave: (() -> Void)?
+
+    init() {
+        super.init(frame: .zero)
+        orientation = .horizontal
+        spacing = 10
+        edgeInsets = NSEdgeInsets(top: 7, left: 14, bottom: 7, right: 14)
+        wantsLayer = true
+        message.font = .systemFont(ofSize: 12.5)
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        for button in [reloadButton, keepMineButton, saveButton] {
+            button.bezelStyle = .rounded
+            button.controlSize = .small
+            button.target = self
+            button.action = #selector(clicked(_:))
+        }
+        [message, spacer, reloadButton, keepMineButton, saveButton].forEach(addArrangedSubview)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ banner: Banner?) {
+        isHidden = banner == nil
+        let conflitto = banner == .conflitto
+        message.stringValue = conflitto ? "Il file è cambiato su disco." : "File eliminato dal disco. Il contenuto resta in memoria."
+        reloadButton.isHidden = !conflitto
+        keepMineButton.isHidden = !conflitto
+        saveButton.isHidden = conflitto
+        // Colours of the prototype: amber for the Conflitto, red for File eliminato.
+        layer?.backgroundColor = (conflitto ? NSColor(srgbRed: 0.29, green: 0.23, blue: 0.11, alpha: 1) : NSColor(srgbRed: 0.29, green: 0.13, blue: 0.14, alpha: 1)).cgColor
+        message.textColor = conflitto ? NSColor(srgbRed: 0.95, green: 0.85, blue: 0.64, alpha: 1) : NSColor(srgbRed: 0.96, green: 0.76, blue: 0.76, alpha: 1)
+    }
+
+    @objc private func clicked(_ sender: NSButton) {
+        switch sender {
+        case reloadButton: onReload?()
+        case keepMineButton: onKeepMine?()
+        default: onSave?()
+        }
     }
 }
 

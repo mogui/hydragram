@@ -70,9 +70,24 @@ final class Document: NSDocument {
         updateChangeCount(session.isModified ? .changeDone : .changeCleared)
     }
 
-    /// After a Ricarica the file on disk is what the Documento shows: record its date, or saving would warn about an external change.
-    func didReload() {
-        fileModificationDate = fileURL.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date }
-        syncModificheNonSalvate()
+    /// Always the date on disk: the Sessione decides about external changes (Ricarica, Conflitto, Mantieni le mie),
+    /// so `Cmd+S` never shows NSDocument's "changed by another application" alert.
+    override var fileModificationDate: Date? {
+        get { fileURL.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date } }
+        set {}
+    }
+
+    /// The DirectoryWatcher follows renames and moves (a move to the Trash is a deletion), coordinated or not.
+    override func presentedItemDidMove(to newURL: URL) {}
+
+    /// A deleted file leaves the Documento open with the File eliminato banner.
+    override func accommodatePresentedItemDeletion(completionHandler: @escaping ((any Error)?) -> Void) {
+        completionHandler(nil)
+    }
+
+    /// The file was renamed or moved: follow it, with title and File recenti.
+    func didMove(to url: URL) {
+        if let old = fileURL { DocumentController.fileRecenti.moved(from: old, to: url) }
+        fileURL = url
     }
 }
