@@ -2,12 +2,14 @@ import { isolateHistory } from "@codemirror/commands";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
-import { Annotation, StateEffect, StateField } from "@codemirror/state";
+import { Annotation, type Extension, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
 import { postToHost } from "./bridge";
+import { dotLanguage } from "./dot-language";
 import { renderMarkdown } from "./markdown";
 import { mermaidLanguage } from "./mermaid-language";
+import { plantumlLanguage } from "./plantuml-language";
 import { renderers } from "./renderers";
 import { zoomPan } from "./zoom-pan";
 import "./style.css";
@@ -21,6 +23,13 @@ const vista = zoomPan(anteprima);
 const anteprimaTesto = document.createElement("div");
 anteprimaTesto.className = "anteprima-testo";
 anteprimaTesto.dataset.testid = "anteprima";
+
+const languages: Partial<Record<string, Extension>> = {
+  mermaid: mermaidLanguage,
+  markdown: markdown({ base: markdownLanguage }),
+  plantuml: plantumlLanguage,
+  dot: dotLanguage,
+};
 
 let editor: EditorView | undefined;
 let renderToken = 0;
@@ -102,8 +111,7 @@ window.hydragram = {
       extensions: [
         basicSetup,
         lintGutter(),
-        format === "mermaid" ? [mermaidLanguage, syntaxHighlighting(defaultHighlightStyle)] : [],
-        format === "markdown" ? [markdown({ base: markdownLanguage }), syntaxHighlighting(defaultHighlightStyle)] : [],
+        languages[format] ? [languages[format], syntaxHighlighting(defaultHighlightStyle)] : [],
         righeCambiate,
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;

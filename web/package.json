@@ -19,6 +19,8 @@
     "@codemirror/lint": "^6.9.7",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
+    "@plantuml/core": "^1.2026.9",
+    "@viz-js/viz": "^3.31.0",
     "@vscode/markdown-it-katex": "^1.1.2",
     "codemirror": "^6.0.2",
     "dompurify": "^3.4.17",
