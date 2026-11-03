@@ -3,6 +3,7 @@ public enum Command: Hashable, CaseIterable, Sendable {
     case layoutAnteprima, layoutAffiancato, layoutSorgente, layoutSuccessivo
     case salva, ricaricaDaDisco, nuovoDocumento, apri, mostraNelFinder, copiaPercorso, rimuoviDaiFileRecenti
     case impostaAppPredefinita
+    case controlloAggiornamenti, controllaAggiornamentiOra
     case aspettoSistema, aspettoChiaro, aspettoScuro
     /// Opens or closes the cassetto Opzioni di render.
     case opzioniDiRender
@@ -12,7 +13,8 @@ public enum Command: Hashable, CaseIterable, Sendable {
     public static let allCases: [Command] = [
         .layoutAnteprima, .layoutAffiancato, .layoutSorgente, .layoutSuccessivo,
         .salva, .ricaricaDaDisco, .nuovoDocumento, .apri, .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti,
-        .opzioniDiRender, .aspettoSistema, .aspettoChiaro, .aspettoScuro, .impostaAppPredefinita,
+        .opzioniDiRender, .aspettoSistema, .aspettoChiaro, .aspettoScuro,
+        .controlloAggiornamenti, .controllaAggiornamentiOra, .impostaAppPredefinita,
     ] + RenderOption.allCases.flatMap { option in option.values.map { Command.renderOption(option, $0) } }
 }
 
@@ -32,6 +34,8 @@ extension Command {
         case .copiaPercorso: "Copia percorso del file"
         case .rimuoviDaiFileRecenti: "Rimuovi dai File recenti"
         case .impostaAppPredefinita: "Imposta Hydragram come app predefinita..."
+        case .controlloAggiornamenti: "Controlla aggiornamenti: attivo/disattivo"
+        case .controllaAggiornamentiOra: "Controlla aggiornamenti ora"
         case .aspettoSistema: "Aspetto: Sistema"
         case .aspettoChiaro: "Aspetto: Chiaro"
         case .aspettoScuro: "Aspetto: Scuro"
