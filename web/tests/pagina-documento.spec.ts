@@ -12,8 +12,14 @@ async function openWithStubHost(page: Page) {
 
 const sentToHost = (page: Page) => page.evaluate(() => (window as any).sentToHost);
 
-const load = (page: Page, format: string, content: string | null) =>
-  page.evaluate(([format, content]) => (window as any).hydragram.load({ format, content }), [format, content] as const);
+const load = (page: Page, format: string, content: string | null, layout = "affiancato") =>
+  page.evaluate(
+    ([format, content, layout]) => (window as any).hydragram.load({ format, content, layout }),
+    [format, content, layout] as const,
+  );
+
+const setLayout = (page: Page, layout: string) =>
+  page.evaluate((layout) => (window as any).hydragram.setLayout(layout), layout);
 
 const sorgente = (page: Page) => page.getByRole("textbox");
 const anteprima = (page: Page) => page.getByTestId("anteprima");
@@ -49,4 +55,31 @@ test("a Documento without Sorgente shows no Sorgente and reports a successful re
 
   await expect(sorgente(page)).toHaveCount(0);
   expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
+});
+
+test("setting the Layout from the host shows and hides Sorgente and Anteprima", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta");
+  await expect(sorgente(page)).toBeVisible();
+  await expect(anteprima(page)).toBeVisible();
+
+  await setLayout(page, "anteprima");
+  await expect(sorgente(page)).toBeHidden();
+  await expect(anteprima(page)).toBeVisible();
+
+  await setLayout(page, "sorgente");
+  await expect(sorgente(page)).toBeVisible();
+  await expect(anteprima(page)).toBeHidden();
+
+  await setLayout(page, "affiancato");
+  await expect(sorgente(page)).toBeVisible();
+  await expect(anteprima(page)).toBeVisible();
+});
+
+test("a Documento opens in the Layout the host loads it with", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta", "anteprima");
+
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+  await expect(sorgente(page)).toBeHidden();
 });

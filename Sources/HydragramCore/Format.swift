@@ -4,6 +4,18 @@ import Foundation
 public enum Format: String, CaseIterable, Sendable {
     case excalidraw, plantuml, mermaid, d2, dot, markdown
 
+    /// The name shown in the chrome.
+    public var displayName: String {
+        switch self {
+        case .excalidraw: "Excalidraw"
+        case .plantuml: "PlantUML"
+        case .mermaid: "Mermaid"
+        case .d2: "D2"
+        case .dot: "Graphviz DOT"
+        case .markdown: "Markdown"
+        }
+    }
+
     /// Registro dei Formati: file extensions (without the leading dot) per Formato.
     var extensions: [String] {
         switch self {

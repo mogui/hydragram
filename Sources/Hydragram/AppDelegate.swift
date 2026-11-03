@@ -31,6 +31,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editItem.submenu?.addItem(withTitle: "Incolla", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editItem.submenu?.addItem(withTitle: "Seleziona tutto", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         menu.addItem(editItem)
+
+        // Layout commands; #8 replaces this with the command registry.
+        let viewItem = NSMenuItem()
+        viewItem.submenu = NSMenu(title: "Vista")
+        viewItem.submenu?.addItem(withTitle: "Solo Anteprima", action: #selector(DocumentWindowController.showLayoutAnteprima(_:)), keyEquivalent: "")
+        viewItem.submenu?.addItem(withTitle: "Affiancato", action: #selector(DocumentWindowController.showLayoutAffiancato(_:)), keyEquivalent: "")
+        viewItem.submenu?.addItem(withTitle: "Solo Sorgente", action: #selector(DocumentWindowController.showLayoutSorgente(_:)), keyEquivalent: "")
+        viewItem.submenu?.addItem(withTitle: "Layout successivo", action: #selector(DocumentWindowController.showNextLayout(_:)), keyEquivalent: "\\")
+        menu.addItem(viewItem)
         return menu
     }
 }

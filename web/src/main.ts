@@ -36,7 +36,8 @@ async function renderAnteprima(format: string, content: string) {
 }
 
 window.hydragram = {
-  load({ format, content }) {
+  load({ format, content, layout }) {
+    document.body.dataset.layout = layout;
     editor?.destroy();
     editor = undefined;
     document.body.replaceChildren();
@@ -60,5 +61,8 @@ window.hydragram = {
     });
     document.body.append(sorgente, ...(format === "mermaid" ? [anteprima] : []));
     renderAnteprima(format, content);
+  },
+  setLayout(layout) {
+    document.body.dataset.layout = layout;
   },
 };

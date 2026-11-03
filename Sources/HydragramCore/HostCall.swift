@@ -3,8 +3,12 @@ import Foundation
 /// JavaScript the host evaluates in the Pagina Documento to drive it.
 public enum HostCall {
     /// `content` is `nil` for a Documento without Sorgente (not text).
-    public static func load(format: Format, content: String?) -> String {
-        "window.hydragram.load(\(jsonLiteral(["format": format.rawValue, "content": content])));"
+    public static func load(format: Format, content: String?, layout: Layout) -> String {
+        "window.hydragram.load(\(jsonLiteral(["format": format.rawValue, "content": content, "layout": layout.rawValue])));"
+    }
+
+    public static func setLayout(_ layout: Layout) -> String {
+        "window.hydragram.setLayout(\"\(layout.rawValue)\");"
     }
 
     /// JSON object literal safe to embed in a script: JSONEncoder escapes `/`, and U+2028/U+2029 are escaped here.

@@ -3,13 +3,25 @@ import HydragramCore
 import WebKit
 
 /// Documento window hosting one WKWebView with the Pagina Documento served from `app://`.
-final class DocumentWindowController: NSWindowController, WKNavigationDelegate, WKScriptMessageHandler {
+/// The title bar is the chrome: pill, Layout control, `⇪`, `⚙︎` and the Anteprima status dot.
+final class DocumentWindowController: NSWindowController, WKNavigationDelegate, WKScriptMessageHandler, NSToolbarDelegate, NSMenuItemValidation {
+    private static let memoria = MemoriaPerFile(store: UserDefaults.standard)
+    /// Segment order of the Layout control, as in the prototype.
+    private static let segments: [Layout] = [.sorgente, .affiancato, .anteprima]
+
     private let webView: WKWebView
+    private let pill = TitlePill()
+    private let layoutControl = NSSegmentedControl()
+    private let status = StatusDot()
+    private var layout: Layout = .affiancato
+    /// Excalidraw and Documenti without Sorgente have no Layout.
+    private let hasLayout: Bool
 
     init(document: Document) {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(AppSchemeHandler(), forURLScheme: AppSchemeHandler.scheme)
         webView = WKWebView(frame: .zero, configuration: configuration)
+        hasLayout = document.format != .excalidraw && document.content != nil
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
@@ -17,9 +29,14 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             backing: .buffered,
             defer: false
         )
+        window.titleVisibility = .hidden
+        window.toolbarStyle = .unified
         window.contentView = webView
         window.center()
         super.init(window: window)
+
+        if let url = document.fileURL { layout = Self.memoria.layout(for: url) }
+        setUpChrome(for: document)
 
         configuration.userContentController.add(WeakMessageHandler(self), name: "hydragram")
         webView.navigationDelegate = self
@@ -31,9 +48,112 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     private var hydragramDocument: Document? { document as? Document }
 
+    // MARK: Chrome
+
+    private func setUpChrome(for document: Document) {
+        pill.show(format: document.format, fileURL: document.fileURL)
+
+        layoutControl.segmentCount = Self.segments.count
+        layoutControl.trackingMode = .selectOne
+        let symbols: [Layout: (String, String)] = [
+            .sorgente: ("doc.plaintext", "Solo Sorgente"),
+            .affiancato: ("rectangle.split.2x1", "Affiancato"),
+            .anteprima: ("eye", "Solo Anteprima"),
+        ]
+        for (index, layout) in Self.segments.enumerated() {
+            let (symbol, label) = symbols[layout]!
+            layoutControl.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: label), forSegment: index)
+            layoutControl.setToolTip(label, forSegment: index)
+        }
+        layoutControl.target = self
+        layoutControl.action = #selector(layoutControlChanged(_:))
+        layoutControl.selectedSegment = Self.segments.firstIndex(of: layout)!
+
+        let toolbar = NSToolbar(identifier: "documento")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization = false
+        toolbar.centeredItemIdentifiers = [.pill]
+        window?.toolbar = toolbar
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, .pill, .flexibleSpace] + (hasLayout ? [.layout] : []) + [.export, .renderOptions, .status]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        switch identifier {
+        case .pill:
+            item.view = pill
+        case .layout:
+            item.view = layoutControl
+            item.label = "Layout"
+        case .export:
+            // Slot: Esporta arrives with #20.
+            item.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: "Esporta")
+            item.toolTip = "Esporta"
+            item.isEnabled = false
+            item.autovalidates = false
+        case .renderOptions:
+            // Slot: Opzioni di render arrive with #14.
+            item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Opzioni di render")
+            item.toolTip = "Opzioni di render"
+            item.isEnabled = false
+            item.autovalidates = false
+        case .status:
+            item.view = status
+            item.isBordered = false
+        default:
+            return nil
+        }
+        return item
+    }
+
+    override func setDocumentEdited(_ dirtyFlag: Bool) {
+        super.setDocumentEdited(dirtyFlag)
+        pill.showModified(dirtyFlag)
+    }
+
+    // MARK: Layout
+
+    private func apply(_ newLayout: Layout) {
+        guard hasLayout else { return }
+        layout = newLayout
+        layoutControl.selectedSegment = Self.segments.firstIndex(of: newLayout)!
+        if let url = hydragramDocument?.fileURL { Self.memoria.setLayout(newLayout, for: url) }
+        webView.evaluateJavaScript(HostCall.setLayout(newLayout))
+    }
+
+    @objc private func layoutControlChanged(_ sender: NSSegmentedControl) {
+        apply(Self.segments[sender.selectedSegment])
+    }
+
+    @objc func showLayoutAnteprima(_ sender: Any?) { apply(.anteprima) }
+    @objc func showLayoutAffiancato(_ sender: Any?) { apply(.affiancato) }
+    @objc func showLayoutSorgente(_ sender: Any?) { apply(.sorgente) }
+    @objc func showNextLayout(_ sender: Any?) { apply(layout.next) }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        let itemLayout: Layout? = switch menuItem.action {
+        case #selector(showLayoutAnteprima(_:)): .anteprima
+        case #selector(showLayoutAffiancato(_:)): .affiancato
+        case #selector(showLayoutSorgente(_:)): .sorgente
+        default: nil
+        }
+        menuItem.state = hasLayout && itemLayout == layout ? .on : .off
+        return hasLayout
+    }
+
+    // MARK: Pagina Documento
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let document = hydragramDocument else { return }
-        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.content))
+        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.content, layout: layout))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -42,8 +162,99 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             guard hydragramDocument?.content != nil else { return }
             hydragramDocument?.content = content
             hydragramDocument?.updateChangeCount(.changeDone)
-        case .renderState, nil:
+        case .renderState(let state):
+            status.show(state)
+        case nil:
             break
+        }
+    }
+}
+
+private extension NSToolbarItem.Identifier {
+    static let pill = Self("pill")
+    static let layout = Self("layout")
+    static let export = Self("export")
+    static let renderOptions = Self("renderOptions")
+    static let status = Self("status")
+}
+
+/// Title pill: Formato, file name, folder and "Modificato".
+private final class TitlePill: NSStackView {
+    private let formatLabel = NSTextField(labelWithString: "")
+    private let nameLabel = NSTextField(labelWithString: "")
+    private let folderLabel = NSTextField(labelWithString: "")
+    private let modifiedLabel = NSTextField(labelWithString: "Modificato")
+
+    init() {
+        super.init(frame: .zero)
+        orientation = .horizontal
+        spacing = 8
+        edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        formatLabel.font = .systemFont(ofSize: 11, weight: .medium)
+        formatLabel.textColor = .secondaryLabelColor
+        nameLabel.font = .boldSystemFont(ofSize: 13)
+        folderLabel.font = .systemFont(ofSize: 12)
+        folderLabel.textColor = .secondaryLabelColor
+        modifiedLabel.font = .systemFont(ofSize: 12)
+        modifiedLabel.textColor = .secondaryLabelColor
+        modifiedLabel.isHidden = true
+        for label in [nameLabel, folderLabel] {
+            label.lineBreakMode = .byTruncatingMiddle
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+        [formatLabel, nameLabel, folderLabel, modifiedLabel].forEach(addArrangedSubview)
+        widthAnchor.constraint(greaterThanOrEqualToConstant: 240).isActive = true
+        widthAnchor.constraint(lessThanOrEqualToConstant: 520).isActive = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(format: Format, fileURL: URL?) {
+        formatLabel.stringValue = format.displayName
+        nameLabel.stringValue = fileURL?.lastPathComponent ?? "Senza titolo"
+        folderLabel.stringValue = fileURL.map { ($0.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath } ?? ""
+    }
+
+    func showModified(_ modified: Bool) {
+        modifiedLabel.isHidden = !modified
+    }
+}
+
+/// Anteprima status: green dot, or red dot with the error line and the message as tooltip.
+private final class StatusDot: NSStackView {
+    private let dot = NSView()
+    private let lineLabel = NSTextField(labelWithString: "")
+
+    init() {
+        super.init(frame: .zero)
+        orientation = .horizontal
+        spacing = 6
+        dot.wantsLayer = true
+        dot.layer?.cornerRadius = 4
+        dot.widthAnchor.constraint(equalToConstant: 8).isActive = true
+        dot.heightAnchor.constraint(equalToConstant: 8).isActive = true
+        lineLabel.font = .systemFont(ofSize: 12)
+        lineLabel.isHidden = true
+        [dot, lineLabel].forEach(addArrangedSubview)
+        isHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ state: RenderState) {
+        isHidden = false
+        switch state {
+        case .ok:
+            dot.layer?.backgroundColor = NSColor.systemGreen.cgColor
+            lineLabel.isHidden = true
+            toolTip = "Anteprima aggiornata"
+        case .error(let line, let message):
+            dot.layer?.backgroundColor = NSColor.systemRed.cgColor
+            lineLabel.stringValue = "Riga \(line)"
+            lineLabel.isHidden = false
+            toolTip = "Riga \(line): \(message)"
         }
     }
 }
