@@ -1,8 +1,19 @@
 /// Command registry: the single list that feeds the Palette comandi and the native menu.
-public enum Command: CaseIterable, Sendable {
+public enum Command: Hashable, CaseIterable, Sendable {
     case layoutAnteprima, layoutAffiancato, layoutSorgente, layoutSuccessivo
     case salva, ricaricaDaDisco, nuovoDocumento, apri, mostraNelFinder, copiaPercorso, rimuoviDaiFileRecenti
     case impostaAppPredefinita
+    case aspettoSistema, aspettoChiaro, aspettoScuro
+    /// Opens or closes the cassetto Opzioni di render.
+    case opzioniDiRender
+    /// Sets one value of an Opzione di render.
+    case renderOption(RenderOption, RenderOptionValue)
+
+    public static let allCases: [Command] = [
+        .layoutAnteprima, .layoutAffiancato, .layoutSorgente, .layoutSuccessivo,
+        .salva, .ricaricaDaDisco, .nuovoDocumento, .apri, .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti,
+        .opzioniDiRender, .aspettoSistema, .aspettoChiaro, .aspettoScuro, .impostaAppPredefinita,
+    ] + RenderOption.allCases.flatMap { option in option.values.map { Command.renderOption(option, $0) } }
 }
 
 extension Command {
@@ -21,6 +32,11 @@ extension Command {
         case .copiaPercorso: "Copia percorso del file"
         case .rimuoviDaiFileRecenti: "Rimuovi dai File recenti"
         case .impostaAppPredefinita: "Imposta Hydragram come app predefinita..."
+        case .aspettoSistema: "Aspetto: Sistema"
+        case .aspettoChiaro: "Aspetto: Chiaro"
+        case .aspettoScuro: "Aspetto: Scuro"
+        case .opzioniDiRender: "Opzioni di render"
+        case .renderOption(let option, let value): "\(option.title): \(value.title)"
         }
     }
 }

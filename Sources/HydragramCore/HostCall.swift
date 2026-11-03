@@ -4,13 +4,24 @@ import Foundation
 public enum HostCall {
     /// `content` is `nil` for a Documento without Sorgente (not text); `fileURL` is `nil` for a Documento without a file.
     /// The page gets the file's folder, on which relative links and images resolve.
-    public static func load(format: Format, content: String?, layout: Layout, fileURL: URL?) -> String {
+    public static func load(format: Format, content: String?, layout: Layout, fileURL: URL?, aspetto: Aspetto) -> String {
         let folder = fileURL?.deletingLastPathComponent().absoluteString
-        return "window.hydragram.load(\(jsonLiteral(["format": format.rawValue, "content": content, "layout": layout.rawValue, "folder": folder])));"
+        return "window.hydragram.load(\(jsonLiteral(["format": format.rawValue, "content": content, "layout": layout.rawValue, "folder": folder, "aspetto": aspetto.rawValue])));"
     }
 
     public static func setLayout(_ layout: Layout) -> String {
         "window.hydragram.setLayout(\"\(layout.rawValue)\");"
+    }
+
+    /// Redraws the Anteprima in `aspetto`, leaving the Sorgente untouched.
+    public static func setAspetto(_ aspetto: Aspetto) -> String {
+        "window.hydragram.setAspetto(\"\(aspetto.rawValue)\");"
+    }
+
+    /// Writes an Opzione di render in the Sorgente, as a normal edit.
+    public static func setRenderOption(_ option: RenderOption, _ value: RenderOptionValue) -> String {
+        struct Args: Encodable { let id: String; let value: RenderOptionValue }
+        return "window.hydragram.setRenderOption(\(jsonLiteral(Args(id: option.id, value: value))));"
     }
 
     /// Replaces the Sorgente for a Ricarica, highlighting the 1-based `changedLines`.

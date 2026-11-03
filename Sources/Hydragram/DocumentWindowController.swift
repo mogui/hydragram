@@ -13,17 +13,23 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private let pill = TitlePill()
     private let layoutControl = NSSegmentedControl()
     private let status = StatusDot()
+    private let renderOptionsDrawer: RenderOptionsDrawer
+    private var renderOptions = RenderOptionsState()
     private let banner = BannerView()
     private var layout: Layout = .affiancato
     private var palette: PalettePanel?
     /// Excalidraw and Documenti without Sorgente have no Layout.
     private let hasLayout: Bool
+    /// The Formato has Opzioni di render in the catalog and the Documento has a Sorgente to write them in.
+    private let hasRenderOptions: Bool
 
     init(document: Document) {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(AppSchemeHandler(), forURLScheme: AppSchemeHandler.scheme)
         webView = DocumentWebView(frame: .zero, configuration: configuration)
         hasLayout = document.format != .excalidraw && document.session != nil
+        hasRenderOptions = !document.format.renderOptions.isEmpty && document.session != nil
+        renderOptionsDrawer = RenderOptionsDrawer(format: document.format)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
@@ -33,7 +39,14 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         )
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
-        let content = NSStackView(views: [banner, webView])
+        // Banners sit under the title bar; the cassetto sits right of the Pagina Documento and pushes it when shown.
+        let documento = NSStackView(views: [webView, renderOptionsDrawer])
+        documento.orientation = .horizontal
+        documento.spacing = 0
+        documento.distribution = .fill
+        webView.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        renderOptionsDrawer.isHidden = true
+        let content = NSStackView(views: [banner, documento])
         content.orientation = .vertical
         content.spacing = 0
         content.alignment = .width
@@ -45,6 +58,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
         if let url = document.fileURL { layout = Self.memoria.layout(for: url) }
         setUpChrome(for: document)
+        renderOptionsDrawer.onChange = { [weak self] option, value in self?.write(option, value) }
 
         configuration.userContentController.add(WeakMessageHandler(self), name: "hydragram")
         webView.navigationDelegate = self
@@ -53,6 +67,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             self?.webView.evaluateJavaScript(HostCall.reload(content: reload.content, changedLines: reload.changedLines))
             self?.hydragramDocument?.syncModificheNonSalvate()
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(aspettoChanged), name: .aspettoChanged, object: nil)
         document.session?.onBannerChange = { [weak self] in self?.showBanner() }
         document.session?.onMoved = { [weak self] url in
             guard let self, let document = hydragramDocument else { return }
@@ -64,6 +79,10 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         banner.onSave = { [weak self] in self?.hydragramDocument?.save(nil) }
         if let error = document.openingError { banner.showOpeningError(error) }
         webView.load(URLRequest(url: URL(string: "\(AppSchemeHandler.scheme)://pagina/index.html")!))
+    }
+
+    @objc private func aspettoChanged() {
+        webView.evaluateJavaScript(HostCall.setAspetto(NSApp.aspetto))
     }
 
     @available(*, unavailable)
@@ -124,10 +143,11 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             item.isEnabled = false
             item.autovalidates = false
         case .renderOptions:
-            // Slot: Opzioni di render arrive with #14.
             item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Opzioni di render")
-            item.toolTip = "Opzioni di render"
-            item.isEnabled = false
+            item.toolTip = "Opzioni di render (⌥⌘O)"
+            item.target = self
+            item.action = #selector(toggleRenderOptions(_:))
+            item.isEnabled = hasRenderOptions
             item.autovalidates = false
         case .status:
             item.view = status
@@ -176,6 +196,24 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     @objc func showLayoutSorgente(_ sender: Any?) { apply(.sorgente) }
     @objc func showNextLayout(_ sender: Any?) { apply(layout.next) }
 
+    // MARK: Opzioni di render
+
+    @objc func toggleRenderOptions(_ sender: Any?) {
+        guard hasRenderOptions else { return }
+        renderOptionsDrawer.isHidden.toggle()
+    }
+
+    /// Sent by the menu (the item carries the command) and by the Palette comandi (the sender is the command).
+    @objc func setRenderOption(_ sender: Any?) {
+        let command = sender as? Command ?? (sender as? NSMenuItem)?.representedObject as? Command
+        guard case .renderOption(let option, let value) = command, isAvailable(.renderOption(option, value)) else { return }
+        write(option, value)
+    }
+
+    private func write(_ option: RenderOption, _ value: RenderOptionValue) {
+        webView.evaluateJavaScript(HostCall.setRenderOption(option, value))
+    }
+
     // MARK: Palette comandi
 
     @objc func showPalette(_ sender: Any?) { openPalette(query: "") }
@@ -205,7 +243,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             (NSDocumentController.shared as? DocumentController)?.open([url])
         case .command(let command):
             guard let action = MenuEntry.command(command).action else { return }
-            NSApp.sendAction(action, to: nil, from: self)
+            NSApp.sendAction(action, to: nil, from: command)
         }
     }
 
@@ -217,7 +255,10 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .ricaricaDaDisco:
             hydragramDocument?.fileURL != nil && hydragramDocument?.session.map { $0.banner != .fileEliminato } == true
         case .salva: hydragramDocument?.openingError == nil
-        case .nuovoDocumento, .apri, .impostaAppPredefinita: true
+        case .nuovoDocumento, .apri, .aspettoSistema, .aspettoChiaro, .aspettoScuro, .impostaAppPredefinita: true
+        case .opzioniDiRender: hasRenderOptions
+        case .renderOption(let option, _):
+            hasRenderOptions && option.format == hydragramDocument?.format && renderOptions.disabled[option.id] == nil
         }
     }
 
@@ -252,6 +293,13 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case #selector(showInFinder(_:)): return isAvailable(.mostraNelFinder)
         case #selector(copyFilePath(_:)): return isAvailable(.copiaPercorso)
         case #selector(removeFromFileRecenti(_:)): return isAvailable(.rimuoviDaiFileRecenti)
+        case #selector(toggleRenderOptions(_:)):
+            menuItem.state = renderOptionsDrawer.isHidden ? .off : .on
+            return isAvailable(.opzioniDiRender)
+        case #selector(setRenderOption(_:)):
+            guard case .renderOption(let option, let value) = menuItem.representedObject as? Command else { return false }
+            menuItem.state = renderOptions.values[option.id] == value ? .on : .off
+            return isAvailable(.renderOption(option, value))
         default: break
         }
         let itemLayout: Layout? = switch menuItem.action {
@@ -268,7 +316,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let document = hydragramDocument else { return }
-        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL))
+        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL, aspetto: NSApp.aspetto))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -279,6 +327,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             document.syncModificheNonSalvate()
         case .renderState(let state):
             status.show(state)
+        case .renderOptions(let state):
+            renderOptions = state
+            renderOptionsDrawer.show(state)
         case .openLink(.web(let url)):
             NSWorkspace.shared.open(url)
         case .openLink(.file(let url)):
@@ -419,6 +470,99 @@ private final class BannerView: NSStackView {
         case keepMineButton: onKeepMine?()
         default: onSave?()
         }
+    }
+}
+
+/// Cassetto Opzioni di render: one control per option of the catalog, showing the value read from the Sorgente.
+private final class RenderOptionsDrawer: NSVisualEffectView {
+    var onChange: ((RenderOption, RenderOptionValue) -> Void)?
+    private var controls: [(option: RenderOption, control: NSControl, note: NSTextField)] = []
+
+    init(format: Format) {
+        super.init(frame: .zero)
+        material = .sidebar
+        blendingMode = .withinWindow
+        widthAnchor.constraint(equalToConstant: 240).isActive = true
+
+        let title = NSTextField(labelWithString: "Opzioni di render")
+        title.font = .boldSystemFont(ofSize: 13)
+        let badge = NSTextField(labelWithString: format.displayName)
+        badge.font = .systemFont(ofSize: 11, weight: .medium)
+        badge.textColor = .secondaryLabelColor
+        let stack = NSStackView(views: [badge, title])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        stack.setCustomSpacing(16, after: title)
+
+        for option in format.renderOptions {
+            let control: NSControl
+            if option.values.allSatisfy({ if case .flag = $0 { true } else { false } }) {
+                control = NSButton(checkboxWithTitle: option.title, target: self, action: #selector(changed(_:)))
+            } else {
+                let label = NSTextField(labelWithString: option.title)
+                label.font = .systemFont(ofSize: 12, weight: .medium)
+                stack.addArrangedSubview(label)
+                let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+                popUp.addItems(withTitles: option.values.map(\.title))
+                popUp.target = self
+                popUp.action = #selector(changed(_:))
+                control = popUp
+            }
+            let note = NSTextField(labelWithString: "")
+            note.font = .systemFont(ofSize: 11)
+            note.textColor = .secondaryLabelColor
+            note.isHidden = true
+            stack.addArrangedSubview(control)
+            stack.addArrangedSubview(note)
+            stack.setCustomSpacing(14, after: note)
+            controls.append((option, control, note))
+        }
+
+        let separator = NSBox()
+        separator.boxType = .separator
+        for view in [stack, separator] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            separator.leadingAnchor.constraint(equalTo: leadingAnchor),
+            separator.topAnchor.constraint(equalTo: topAnchor),
+            separator.bottomAnchor.constraint(equalTo: bottomAnchor),
+            separator.widthAnchor.constraint(equalToConstant: 1),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ state: RenderOptionsState) {
+        for (option, control, note) in controls {
+            let value = state.values[option.id]
+            if let checkbox = control as? NSButton {
+                checkbox.state = value == .flag(true) ? .on : .off
+            } else if let popUp = control as? NSPopUpButton, let value {
+                popUp.selectItem(withTitle: value.title)
+            }
+            let disabled = state.disabled[option.id]
+            control.isEnabled = disabled == nil
+            note.stringValue = disabled ?? ""
+            note.isHidden = disabled == nil
+        }
+    }
+
+    @objc private func changed(_ sender: NSControl) {
+        guard let entry = controls.first(where: { $0.control === sender }) else { return }
+        let value: RenderOptionValue = if let checkbox = sender as? NSButton {
+            .flag(checkbox.state == .on)
+        } else {
+            entry.option.values[(sender as! NSPopUpButton).indexOfSelectedItem]
+        }
+        onChange?(entry.option, value)
     }
 }
 
