@@ -48,4 +48,19 @@ final class FileRecentiTests: XCTestCase {
         XCTAssertEqual(FileRecenti(store: store).urls, [notes])
         XCTAssertEqual(MemoriaPerFile(store: store).layout(for: flow), .affiancato)
     }
+
+    func testAMovedFileKeepsItsPlaceAndWhatWasRememberedForIt() {
+        let store = InMemoryStore()
+        let recenti = FileRecenti(store: store)
+        recenti.opened(flow)
+        recenti.opened(notes)
+        MemoriaPerFile(store: store).setLayout(.anteprima, for: flow)
+        let moved = URL(fileURLWithPath: "/Users/me/archive/flusso.mmd")
+
+        recenti.moved(from: flow, to: moved)
+
+        XCTAssertEqual(FileRecenti(store: store).urls, [notes, moved])
+        XCTAssertEqual(MemoriaPerFile(store: store).layout(for: moved), .anteprima)
+        XCTAssertEqual(MemoriaPerFile(store: store).layout(for: flow), .affiancato)
+    }
 }

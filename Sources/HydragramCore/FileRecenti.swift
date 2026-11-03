@@ -25,5 +25,12 @@ public final class FileRecenti {
         MemoriaPerFile(store: store).forget(file)
     }
 
+    /// A renamed or moved file keeps its place and its Memoria per file.
+    public func moved(from old: URL, to new: URL) {
+        let oldPath = old.standardizedFileURL.path, newPath = new.standardizedFileURL.path
+        store.set(paths.filter { $0 != newPath }.map { $0 == oldPath ? newPath : $0 }, forKey: Self.key)
+        MemoriaPerFile(store: store).move(from: old, to: new)
+    }
+
     private var paths: [String] { store.array(forKey: Self.key) as? [String] ?? [] }
 }

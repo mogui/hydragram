@@ -3,20 +3,21 @@ import Foundation
 /// Watches a file through its directory, so an atomic save (temp + rename) is seen as a modification.
 /// The directory source sees renames into place; the file source sees in-place writes and is re-armed on every event,
 /// because after a rename it points at the replaced inode.
+/// A rename or move of the file itself is followed through the file descriptor; a move into the Trash is a deletion.
 @MainActor
 public final class DirectoryWatcher: FileWatcher {
-    private let fileURL: URL
+    private var fileURL: URL
     private var directorySource: (any DispatchSourceFileSystemObject)?
     private var fileSource: (any DispatchSourceFileSystemObject)?
     private var lastData: Data?
-    private var onChange: ((Data) -> Void)?
+    private var onEvent: ((FileEvent) -> Void)?
 
     public init(fileURL: URL) {
         self.fileURL = fileURL
     }
 
-    public func start(onChange: @escaping @MainActor (Data) -> Void) {
-        self.onChange = onChange
+    public func start(onEvent: @escaping @MainActor (FileEvent) -> Void) {
+        self.onEvent = onEvent
         lastData = try? Data(contentsOf: fileURL)
         directorySource = source(for: fileURL.deletingLastPathComponent(), events: .write)
         armFileSource()
@@ -38,10 +39,33 @@ public final class DirectoryWatcher: FileWatcher {
     }
 
     private func changed() {
+        if !FileManager.default.fileExists(atPath: fileURL.path), let path = watchedFilePath, FileManager.default.fileExists(atPath: path) {
+            if !path.split(separator: "/").contains(where: { $0 == ".Trash" || $0 == ".Trashes" }) {
+                fileURL = URL(fileURLWithPath: path)
+                directorySource?.cancel()
+                directorySource = source(for: fileURL.deletingLastPathComponent(), events: .write)
+                onEvent?(.moved(fileURL))
+            }
+        }
         armFileSource()
-        guard let data = try? Data(contentsOf: fileURL), data != lastData else { return }
+        guard let data = try? Data(contentsOf: fileURL) else {
+            if lastData != nil {
+                lastData = nil
+                onEvent?(.deleted)
+            }
+            return
+        }
+        guard data != lastData else { return }
         lastData = data
-        onChange?(data)
+        onEvent?(.changed(data))
+    }
+
+    /// Where the watched inode is now: it moves with the file on a rename.
+    private var watchedFilePath: String? {
+        guard let descriptor = fileSource.map({ Int32($0.handle) }) else { return nil }
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fcntl(descriptor, F_GETPATH, &buffer) != -1 else { return nil }
+        return String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 
     isolated deinit {

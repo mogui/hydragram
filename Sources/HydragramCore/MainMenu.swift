@@ -25,7 +25,7 @@ public enum MainMenu {
     public static let sections: [MenuSection] = [
         MenuSection(title: "Hydragram", entries: [.quit]),
         MenuSection(title: "File", entries: [
-            .command(.nuovoDocumento), .command(.apri), .close, .command(.salva), .separator,
+            .command(.nuovoDocumento), .command(.apri), .close, .command(.salva), .command(.ricaricaDaDisco), .separator,
             .command(.mostraNelFinder), .command(.copiaPercorso), .command(.rimuoviDaiFileRecenti), .separator,
             .print,
         ]),
