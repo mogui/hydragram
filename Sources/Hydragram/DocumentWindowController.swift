@@ -9,7 +9,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     init(document: Document) {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(AppSchemeHandler(), forURLScheme: AppSchemeHandler.scheme)
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        webView = DocumentWebView(frame: .zero, configuration: configuration)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
@@ -18,6 +18,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             defer: false
         )
         window.contentView = webView
+        window.tabbingMode = .automatic
         window.center()
         super.init(window: window)
 
@@ -45,6 +46,28 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .renderState, nil:
             break
         }
+    }
+}
+
+/// Dropped files open as Documenti; other drags (text) go to the Pagina Documento.
+private final class DocumentWebView: WKWebView {
+    private func fileURLs(_ info: any NSDraggingInfo) -> [URL] {
+        info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        fileURLs(sender).isEmpty ? super.draggingEntered(sender) : .copy
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        fileURLs(sender).isEmpty ? super.draggingUpdated(sender) : .copy
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        let urls = fileURLs(sender)
+        guard !urls.isEmpty else { return super.performDragOperation(sender) }
+        (NSDocumentController.shared as? DocumentController)?.open(urls)
+        return true
     }
 }
 

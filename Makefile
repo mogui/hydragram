@@ -21,6 +21,7 @@ build: web/node_modules
 	cp "$$(swift build -c release --show-bin-path)/Hydragram" $(APP)/Contents/MacOS/Hydragram
 	sed 's/$$(VERSION)/$(VERSION)/g' Resources/Info.plist > $(APP)/Contents/Info.plist
 	cp -R web/dist $(APP)/Contents/Resources/web
+	cp -R Resources/templates $(APP)/Contents/Resources/templates
 	codesign --force --sign - $(APP)
 
 test: setup build
