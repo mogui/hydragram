@@ -25,7 +25,8 @@ public enum MainMenu {
         MenuSection(title: "Modifica", entries: [.undo, .redo, .separator, .cut, .copy, .paste, .selectAll]),
         MenuSection(title: "Vista", entries: [
             .palette, .paletteCommands, .separator,
-            .command(.layoutAnteprima), .command(.layoutAffiancato), .command(.layoutSorgente), .command(.layoutSuccessivo),
+            .command(.layoutAnteprima), .command(.layoutAffiancato), .command(.layoutSorgente), .command(.layoutSuccessivo), .separator,
+            .command(.aspettoSistema), .command(.aspettoChiaro), .command(.aspettoScuro),
         ]),
         MenuSection(title: "Finestra", entries: [.minimize]),
     ]

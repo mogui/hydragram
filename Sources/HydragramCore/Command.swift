@@ -2,6 +2,7 @@
 public enum Command: CaseIterable, Sendable {
     case layoutAnteprima, layoutAffiancato, layoutSorgente, layoutSuccessivo
     case salva, nuovoDocumento, apri, mostraNelFinder, copiaPercorso, rimuoviDaiFileRecenti
+    case aspettoSistema, aspettoChiaro, aspettoScuro
 }
 
 extension Command {
@@ -18,6 +19,9 @@ extension Command {
         case .mostraNelFinder: "Mostra nel Finder"
         case .copiaPercorso: "Copia percorso del file"
         case .rimuoviDaiFileRecenti: "Rimuovi dai File recenti"
+        case .aspettoSistema: "Aspetto: Sistema"
+        case .aspettoChiaro: "Aspetto: Chiaro"
+        case .aspettoScuro: "Aspetto: Scuro"
         }
     }
 }

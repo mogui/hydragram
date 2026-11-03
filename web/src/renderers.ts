@@ -1,6 +1,5 @@
 import mermaid from "mermaid";
-
-export type Aspetto = "chiaro" | "scuro";
+import type { Aspetto } from "./bridge";
 
 export type RenderResult = { svg: string } | { error: { line: number; message: string } };
 
@@ -14,7 +13,10 @@ let mermaidId = 0;
 // Mermaid strips the frontmatter before parsing (same pattern as its own), so parser lines start after it.
 const mermaidFrontmatter = /^-{3}\s*[\n\r](.*?)[\n\r]-{3}\s*[\n\r]+/s;
 
-export const renderMermaid: Renderer = async (sorgente) => {
+// The Aspetto goes through `initialize`, so a theme in the Sorgente (frontmatter or `%%{init}%%`) wins.
+export const renderMermaid: Renderer = async (sorgente, _opzioni, aspetto) => {
+  const scuro = aspetto === "scuro";
+  mermaid.initialize({ startOnLoad: false, theme: scuro ? "dark" : "default", darkMode: scuro });
   try {
     const { svg } = await mermaid.render(`mermaid-${++mermaidId}`, sorgente);
     return { svg };
@@ -42,13 +44,21 @@ const loadPlantuml = () =>
     return import("@plantuml/core");
   })());
 
-export const renderPlantuml: Renderer = async (sorgente) => {
+// In scuro the bundled themes switch on `$PUML_MODE`, not on the `dark` option: the line is added after
+// `@startuml` for the render only, and error lines past it are mapped back to the Sorgente.
+export const renderPlantuml: Renderer = async (sorgente, _opzioni, aspetto) => {
   const { renderToString } = await loadPlantuml();
-  const svg = await new Promise<string>((resolve, reject) =>
-    renderToString(sorgente.split(/\r\n|\r|\n/), resolve, reject, { dark: false }),
-  ).catch((error) => ({ error: { line: 1, message: String(error) } }));
+  const scuro = aspetto === "scuro";
+  const lines = sorgente.split(/\r\n|\r|\n/);
+  const start = lines.findIndex((line) => /^\s*@start/.test(line)) + 1;
+  if (scuro) lines.splice(start, 0, '!$PUML_MODE = "dark"');
+  const svg = await new Promise<string>((resolve, reject) => renderToString(lines, resolve, reject, { dark: scuro })).catch(
+    (error) => ({ error: { line: 1, message: String(error) } }),
+  );
   if (typeof svg !== "string") return svg;
-  return plantumlError(svg) ?? { svg };
+  const result = plantumlError(svg) ?? { svg };
+  if (scuro && "error" in result && result.error.line > start) result.error.line--;
+  return result;
 };
 
 // TeaVM PlantUML reports syntax errors as a successful SVG that echoes the Sorgente under "[From textarea (line N) ]".
@@ -72,9 +82,13 @@ function plantumlError(svg: string): RenderResult | undefined {
   };
 }
 
-export const renderDot: Renderer = async (sorgente) => {
+// DOT has no dark rendering: in scuro the SVG carries an inverting filter on its root.
+export const renderDot: Renderer = async (sorgente, _opzioni, aspetto) => {
   const result = (await vizInstance()).render(sorgente, { format: "svg" });
-  if (result.status === "success") return { svg: result.output! };
+  if (result.status === "success") {
+    const svg = result.output!;
+    return { svg: aspetto === "scuro" ? svg.replace("<svg", '<svg style="filter: invert(93%) hue-rotate(180deg)"') : svg };
+  }
   const message = result.errors.find((error) => error.level === "error")?.message ?? "Errore Graphviz";
   return { error: { line: Number(message.match(/in line (\d+)/)?.[1] ?? 1), message } };
 };

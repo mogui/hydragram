@@ -2,10 +2,40 @@ import AppKit
 import HydragramCore
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private let preferenzaAspetto = PreferenzaAspetto(store: UserDefaults.standard)
+    private var appearanceObservation: NSKeyValueObservation?
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         _ = DocumentController()
         NSApp.mainMenu = mainMenu()
+        NSApp.appearance = preferenzaAspetto.scelta.appearance
+        // System changes and the global override alike: every Pagina Documento redraws.
+        appearanceObservation = NSApp.observe(\.effectiveAppearance) { _, _ in
+            NotificationCenter.default.post(name: .aspettoChanged, object: nil)
+        }
+    }
+
+    // MARK: Aspetto
+
+    @objc func chooseAspettoSistema(_ sender: Any?) { choose(.sistema) }
+    @objc func chooseAspettoChiaro(_ sender: Any?) { choose(.chiaro) }
+    @objc func chooseAspettoScuro(_ sender: Any?) { choose(.scuro) }
+
+    private func choose(_ scelta: SceltaAspetto) {
+        preferenzaAspetto.scelta = scelta
+        NSApp.appearance = scelta.appearance
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        let scelta: SceltaAspetto? = switch menuItem.action {
+        case #selector(chooseAspettoSistema(_:)): .sistema
+        case #selector(chooseAspettoChiaro(_:)): .chiaro
+        case #selector(chooseAspettoScuro(_:)): .scuro
+        default: nil
+        }
+        menuItem.state = scelta == preferenzaAspetto.scelta ? .on : .off
+        return true
     }
 
     /// Built from `MainMenu`, the registry shared with the Palette comandi.
@@ -45,6 +75,9 @@ extension MenuEntry {
         case .command(.mostraNelFinder): #selector(DocumentWindowController.showInFinder(_:))
         case .command(.copiaPercorso): #selector(DocumentWindowController.copyFilePath(_:))
         case .command(.rimuoviDaiFileRecenti): #selector(DocumentWindowController.removeFromFileRecenti(_:))
+        case .command(.aspettoSistema): #selector(AppDelegate.chooseAspettoSistema(_:))
+        case .command(.aspettoChiaro): #selector(AppDelegate.chooseAspettoChiaro(_:))
+        case .command(.aspettoScuro): #selector(AppDelegate.chooseAspettoScuro(_:))
         case .palette: #selector(DocumentWindowController.showPalette(_:))
         case .paletteCommands: #selector(DocumentWindowController.showPaletteCommands(_:))
         case .quit: #selector(NSApplication.terminate(_:))
@@ -75,5 +108,27 @@ extension Shortcut {
     var symbols: String {
         (modifiers.contains(.option) ? "⌥" : "") + (modifiers.contains(.shift) ? "⇧" : "") + (modifiers.contains(.command) ? "⌘" : "")
             + key.uppercased()
+    }
+}
+
+extension SceltaAspetto {
+    /// `nil` follows macOS.
+    var appearance: NSAppearance? {
+        switch self {
+        case .sistema: nil
+        case .chiaro: NSAppearance(named: .aqua)
+        case .scuro: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+extension Notification.Name {
+    static let aspettoChanged = Notification.Name("aspettoChanged")
+}
+
+extension NSApplication {
+    /// The Aspetto the app shows now: the global override, else macOS.
+    var aspetto: Aspetto {
+        effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .scuro : .chiaro
     }
 }

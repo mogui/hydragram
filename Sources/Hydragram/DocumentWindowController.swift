@@ -47,7 +47,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             self?.webView.evaluateJavaScript(HostCall.reload(content: reload.content, changedLines: reload.changedLines))
             self?.hydragramDocument?.didReload()
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(aspettoChanged), name: .aspettoChanged, object: nil)
         webView.load(URLRequest(url: URL(string: "\(AppSchemeHandler.scheme)://pagina/index.html")!))
+    }
+
+    @objc private func aspettoChanged() {
+        webView.evaluateJavaScript(HostCall.setAspetto(NSApp.aspetto))
     }
 
     @available(*, unavailable)
@@ -184,7 +189,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         switch command {
         case .layoutAnteprima, .layoutAffiancato, .layoutSorgente, .layoutSuccessivo: hasLayout
         case .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti: hydragramDocument?.fileURL != nil
-        case .salva, .nuovoDocumento, .apri: true
+        case .salva, .nuovoDocumento, .apri, .aspettoSistema, .aspettoChiaro, .aspettoScuro: true
         }
     }
 
@@ -234,7 +239,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let document = hydragramDocument else { return }
-        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL))
+        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL, aspetto: NSApp.aspetto))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

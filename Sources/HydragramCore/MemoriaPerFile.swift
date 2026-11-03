@@ -4,6 +4,7 @@ import Foundation
 public protocol KeyValueStore: AnyObject {
     func dictionary(forKey key: String) -> [String: Any]?
     func array(forKey key: String) -> [Any]?
+    func string(forKey key: String) -> String?
     func set(_ value: Any?, forKey key: String)
 }
 

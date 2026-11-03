@@ -16,7 +16,11 @@ export interface LoadArgs {
   layout: Layout;
   /** `file://` URL of the Documento's folder, ending in `/`; `null` for a Documento without a file. */
   folder: string | null;
+  aspetto: Aspetto;
 }
+
+/** Light or dark mode of the app, in which the Anteprima is drawn. */
+export type Aspetto = "chiaro" | "scuro";
 
 /** Arguments of the host -> pagina `window.hydragram.reload` call (Ricarica). */
 export interface ReloadArgs {
@@ -28,7 +32,7 @@ export interface ReloadArgs {
 declare global {
   interface Window {
     webkit?: { messageHandlers: { hydragram: { postMessage(message: PageMessage): void } } };
-    hydragram: { load(args: LoadArgs): void; reload(args: ReloadArgs): void; setLayout(layout: Layout): void };
+    hydragram: { load(args: LoadArgs): void; reload(args: ReloadArgs): void; setLayout(layout: Layout): void; setAspetto(aspetto: Aspetto): void };
   }
 }
 

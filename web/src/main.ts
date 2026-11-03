@@ -2,10 +2,11 @@ import { isolateHistory } from "@codemirror/commands";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
-import { Annotation, type Extension, StateEffect, StateField } from "@codemirror/state";
+import { Annotation, Compartment, type Extension, StateEffect, StateField } from "@codemirror/state";
+import { oneDark } from "@codemirror/theme-one-dark";
 import { Decoration, type DecorationSet } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
-import { postToHost } from "./bridge";
+import { type Aspetto, postToHost } from "./bridge";
 import { d2Language } from "./d2-language";
 import { dotLanguage } from "./dot-language";
 import { renderMarkdown } from "./markdown";
@@ -53,6 +54,11 @@ const languages: Partial<Record<string, Extension>> = {
 
 
 let editor: EditorView | undefined;
+let format = "";
+let aspetto: Aspetto = "chiaro";
+/** Light or dark theme of the Sorgente, swapped when the Aspetto changes. */
+const tema = new Compartment();
+const temaSorgente = (aspetto: Aspetto) => (aspetto === "scuro" ? oneDark : syntaxHighlighting(defaultHighlightStyle));
 let renderToken = 0;
 let righeCambiateTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -96,7 +102,7 @@ async function renderAnteprima(format: string, content: string) {
     postToHost({ type: "renderState", ok: true });
     return;
   }
-  const result = await renderer(content, {}, "chiaro");
+  const result = await renderer(content, {}, aspetto);
   if (token !== renderToken) return;
   if ("svg" in result) {
     anteprima.innerHTML = result.svg;
@@ -112,9 +118,12 @@ async function renderAnteprima(format: string, content: string) {
 }
 
 window.hydragram = {
-  load({ format, content, layout, folder: documentFolder }) {
+  load({ format: documentFormat, content, layout, folder: documentFolder, aspetto: documentAspetto }) {
+    format = documentFormat;
     folder = documentFolder;
+    aspetto = documentAspetto;
     document.body.dataset.layout = layout;
+    document.body.dataset.aspetto = aspetto;
     editor?.destroy();
     editor = undefined;
     document.body.replaceChildren();
@@ -133,7 +142,8 @@ window.hydragram = {
       extensions: [
         basicSetup,
         lintGutter(),
-        languages[format] ? [languages[format], syntaxHighlighting(defaultHighlightStyle)] : [],
+        languages[format] ?? [],
+        tema.of(temaSorgente(aspetto)),
         righeCambiate,
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
@@ -169,5 +179,13 @@ window.hydragram = {
   },
   setLayout(layout) {
     document.body.dataset.layout = layout;
+  },
+  // Redraws only: the Sorgente stays as it is, so no contentChanged.
+  setAspetto(nuovo) {
+    aspetto = nuovo;
+    document.body.dataset.aspetto = aspetto;
+    if (!editor) return;
+    editor.dispatch({ effects: tema.reconfigure(temaSorgente(aspetto)) });
+    renderAnteprima(format, editor.state.doc.toString());
   },
 };
