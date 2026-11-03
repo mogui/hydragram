@@ -19,6 +19,7 @@ public enum PageMessage: Equatable, Sendable {
     case contentChanged(String)
     case renderState(RenderState)
     case openLink(LinkRequest)
+    case renderOptions(RenderOptionsState)
 
     public init?(body: Any) {
         guard let dict = body as? [String: Any], let type = dict["type"] as? String else { return nil }
@@ -41,7 +42,23 @@ public enum PageMessage: Equatable, Sendable {
             case "file" where url.isFileURL: self = .openLink(.file(url))
             default: return nil
             }
+        case "renderOptions":
+            guard let values = dict["values"] as? [String: Any], let disabled = dict["disabled"] as? [String: String] else { return nil }
+            self = .renderOptions(RenderOptionsState(values: values.compactMapValues(RenderOptionValue.init(json:)), disabled: disabled))
         default:
+            return nil
+        }
+    }
+}
+
+extension RenderOptionValue {
+    /// WebKit delivers JS booleans as `NSNumber`, so check for a string first.
+    init?(json: Any) {
+        if let text = json as? String {
+            self = .text(text)
+        } else if let number = json as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() {
+            self = .flag(number.boolValue)
+        } else {
             return nil
         }
     }

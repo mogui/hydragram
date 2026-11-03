@@ -47,3 +47,17 @@ extension BridgeTests {
         XCTAssertNil(PageMessage(body: ["type": "openLink", "kind": "file", "url": "https://example.com"]))
     }
 }
+
+extension BridgeTests {
+    func testPageReportsTheOpzioniDiRenderOfTheSorgente() {
+        let body: [String: Any] = [
+            "type": "renderOptions",
+            "values": ["direzione": "LR", "aspettoAMano": NSNumber(value: true)],
+            "disabled": ["tema": "impostato da %%{init}%%"],
+        ]
+        XCTAssertEqual(
+            PageMessage(body: body),
+            .renderOptions(RenderOptionsState(values: ["direzione": .text("LR"), "aspettoAMano": .flag(true)], disabled: ["tema": "impostato da %%{init}%%"]))
+        )
+    }
+}
