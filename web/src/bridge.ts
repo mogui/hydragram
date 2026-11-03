@@ -10,10 +10,17 @@ export interface LoadArgs {
   content: string | null;
 }
 
+/** Arguments of the host -> pagina `window.hydragram.reload` call (Ricarica). */
+export interface ReloadArgs {
+  content: string;
+  /** 1-based lines of `content` to highlight. */
+  changedLines: number[];
+}
+
 declare global {
   interface Window {
     webkit?: { messageHandlers: { hydragram: { postMessage(message: PageMessage): void } } };
-    hydragram: { load(args: LoadArgs): void };
+    hydragram: { load(args: LoadArgs): void; reload(args: ReloadArgs): void };
   }
 }
 

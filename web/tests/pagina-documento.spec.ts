@@ -52,6 +52,54 @@ test("a Documento without Sorgente shows no Sorgente and reports a successful re
   expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
 });
 
+const reload = (page: Page, content: string, changedLines: number[]) =>
+  page.evaluate(([content, changedLines]) => (window as any).hydragram.reload({ content, changedLines }), [content, changedLines] as const);
+
+const righeCambiate = (page: Page) => page.locator("[data-riga-cambiata]");
+
+test("a Ricarica replaces the Sorgente and highlights the changed lines for a few seconds", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta\nBeta-->Gamma");
+
+  await reload(page, "graph TD\nAlpha-->Delta\nBeta-->Gamma\nGamma-->Omega", [2, 4]);
+
+  await expect(righeCambiate(page)).toHaveText(["Alpha-->Delta", "Gamma-->Omega"]);
+  await expect(anteprima(page).locator("svg")).toContainText("Omega");
+  await expect(righeCambiate(page)).toHaveCount(0, { timeout: 5000 });
+});
+
+test("a Ricarica keeps the cursor and the scroll position and is not reported as a modification", async ({ page }) => {
+  await openWithStubHost(page);
+  const lines = Array.from({ length: 200 }, (_, i) => `N${i}-->N${i + 1}`);
+  await load(page, "mermaid", ["graph TD", ...lines].join("\n"));
+  await page.getByText("N0-->N1", { exact: true }).click();
+  await page.keyboard.press("Home");
+  const scroller = page.locator(".cm-scroller");
+  await scroller.evaluate((el) => (el.scrollTop = 1500));
+  const scrollTop = await scroller.evaluate((el) => el.scrollTop);
+
+  const reloaded = ["graph TD", ...lines.slice(0, 150), "Changed-->Line", ...lines.slice(151)].join("\n");
+  await reload(page, reloaded, [152]);
+
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrollTop);
+  expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ type: "contentChanged" }));
+  await page.keyboard.type("X");
+  await expect.poll(() => sentToHost(page)).toContainEqual({
+    type: "contentChanged",
+    content: reloaded.replace("N0-->N1", "XN0-->N1"),
+  });
+});
+
+test("Cmd+Z after a Ricarica reports the previous content", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta");
+  await sorgente(page).click();
+
+  await reload(page, "graph TD\nAlpha-->Gamma", [2]);
+  await page.keyboard.press("Meta+z");
+
+  await expect.poll(() => sentToHost(page)).toContainEqual({ type: "contentChanged", content: "graph TD\nAlpha-->Beta" });
+});
 const templates = { mermaid: "template.mmd", markdown: "template.md", excalidraw: "template.excalidraw" };
 
 for (const [format, file] of Object.entries(templates)) {
@@ -126,4 +174,29 @@ test("zooming and panning the Anteprima moves the diagram without changing the S
 
   await expect(sorgente(page)).toHaveText("graph TDAlpha-->Beta");
   expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ type: "contentChanged" }));
+});
+
+test("a Ricarica after zooming keeps the zoom and pan of the Anteprima", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta");
+  const svg = anteprima(page).locator("svg");
+  await expect(svg).toContainText("Beta");
+  const before = (await svg.boundingBox())!;
+
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.keyboard.down("Meta");
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up("Meta");
+  await expect.poll(async () => (await svg.boundingBox())!.width).toBeGreaterThan(before.width * 1.2);
+  const zoomed = (await svg.boundingBox())!;
+  const transform = await svg.evaluate((el) => (el as SVGElement).style.transform);
+
+  await reload(page, "graph TD\nAlpha-->Bexa", [2]);
+
+  await expect(svg).toContainText("Bexa");
+  expect(await svg.evaluate((el) => (el as SVGElement).style.transform)).toBe(transform);
+  const after = (await svg.boundingBox())!;
+  expect(after.x).toBeCloseTo(zoomed.x, 0);
+  expect(after.y).toBeCloseTo(zoomed.y, 0);
+  expect(after.width).toBeCloseTo(zoomed.width, -1);
 });

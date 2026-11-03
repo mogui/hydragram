@@ -24,6 +24,11 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
         configuration.userContentController.add(WeakMessageHandler(self), name: "hydragram")
         webView.navigationDelegate = self
+        // Ricarica runs in the background too: no focus, notification or badge.
+        document.session?.onReload = { [weak self] reload in
+            self?.webView.evaluateJavaScript(HostCall.reload(content: reload.content, changedLines: reload.changedLines))
+            self?.hydragramDocument?.didReload()
+        }
         webView.load(URLRequest(url: URL(string: "\(AppSchemeHandler.scheme)://pagina/index.html")!))
     }
 
@@ -34,15 +39,15 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let document = hydragramDocument else { return }
-        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.content))
+        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         switch PageMessage(body: message.body) {
         case .contentChanged(let content):
-            guard hydragramDocument?.content != nil else { return }
-            hydragramDocument?.content = content
-            hydragramDocument?.updateChangeCount(.changeDone)
+            guard let document = hydragramDocument, let session = document.session else { return }
+            session.userEdited(content)
+            document.syncModificheNonSalvate()
         case .renderState, nil:
             break
         }
