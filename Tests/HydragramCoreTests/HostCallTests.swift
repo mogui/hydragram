@@ -65,3 +65,17 @@ final class HostCallTests: XCTestCase {
         XCTAssertTrue(context.evaluateScript("window.received.folder === null").toBool())
     }
 }
+
+extension HostCallTests {
+    func testSetRenderOptionDeliversTheOptionAndItsValueToThePage() {
+        let context = JSContext()!
+        context.evaluateScript("var window = { hydragram: { setRenderOption: function (a) { window.received = a; } } };")
+        context.evaluateScript(HostCall.setRenderOption(.mermaidTema, .text("neo-dark")))
+        XCTAssertNil(context.exception)
+        XCTAssertEqual(context.evaluateScript("window.received.id").toString(), "tema")
+        XCTAssertEqual(context.evaluateScript("window.received.value").toString(), "neo-dark")
+
+        context.evaluateScript(HostCall.setRenderOption(.mermaidAspettoAMano, .flag(true)))
+        XCTAssertTrue(context.evaluateScript("window.received.value === true").toBool())
+    }
+}

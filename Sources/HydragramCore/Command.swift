@@ -1,7 +1,17 @@
 /// Command registry: the single list that feeds the Palette comandi and the native menu.
-public enum Command: CaseIterable, Sendable {
+public enum Command: Hashable, CaseIterable, Sendable {
     case layoutAnteprima, layoutAffiancato, layoutSorgente, layoutSuccessivo
     case salva, nuovoDocumento, apri, mostraNelFinder, copiaPercorso, rimuoviDaiFileRecenti
+    /// Opens or closes the cassetto Opzioni di render.
+    case opzioniDiRender
+    /// Sets one value of an Opzione di render.
+    case renderOption(RenderOption, RenderOptionValue)
+
+    public static let allCases: [Command] = [
+        .layoutAnteprima, .layoutAffiancato, .layoutSorgente, .layoutSuccessivo,
+        .salva, .nuovoDocumento, .apri, .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti,
+        .opzioniDiRender,
+    ] + RenderOption.allCases.flatMap { option in option.values.map { Command.renderOption(option, $0) } }
 }
 
 extension Command {
@@ -18,6 +28,8 @@ extension Command {
         case .mostraNelFinder: "Mostra nel Finder"
         case .copiaPercorso: "Copia percorso del file"
         case .rimuoviDaiFileRecenti: "Rimuovi dai File recenti"
+        case .opzioniDiRender: "Opzioni di render"
+        case .renderOption(let option, let value): "\(option.title): \(value.title)"
         }
     }
 }

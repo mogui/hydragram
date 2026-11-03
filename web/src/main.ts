@@ -7,6 +7,7 @@ import { Decoration, type DecorationSet } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
 import { postToHost } from "./bridge";
 import { d2Language } from "./d2-language";
+import { directives } from "./directives";
 import { dotLanguage } from "./dot-language";
 import { renderMarkdown } from "./markdown";
 import { mermaidLanguage } from "./mermaid-language";
@@ -53,6 +54,7 @@ const languages: Partial<Record<string, Extension>> = {
 
 
 let editor: EditorView | undefined;
+let format = "";
 let renderToken = 0;
 let righeCambiateTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -72,6 +74,18 @@ const righeCambiate = StateField.define<DecorationSet>({
   },
   provide: (field) => EditorView.decorations.from(field),
 });
+
+/** Highlights the 1-based `lines` for 3 s, as after a Ricarica. */
+function highlight(lines: number[]) {
+  clearTimeout(righeCambiateTimer);
+  righeCambiateTimer = setTimeout(() => editor?.dispatch({ effects: setRigheCambiate.of([]) }), 3000);
+  return setRigheCambiate.of(lines);
+}
+
+function postRenderOptions(content: string) {
+  const formatDirectives = directives[format];
+  if (formatDirectives) postToHost({ type: "renderOptions", ...formatDirectives.read(content) });
+}
 
 function markError(error: { line: number; message: string } | undefined) {
   if (!editor) return;
@@ -112,7 +126,8 @@ async function renderAnteprima(format: string, content: string) {
 }
 
 window.hydragram = {
-  load({ format, content, layout, folder: documentFolder }) {
+  load({ format: documentFormat, content, layout, folder: documentFolder }) {
+    format = documentFormat;
     folder = documentFolder;
     document.body.dataset.layout = layout;
     editor?.destroy();
@@ -127,13 +142,14 @@ window.hydragram = {
       postToHost({ type: "renderState", ok: true });
       return;
     }
+    const language = languages[format];
     editor = new EditorView({
       parent: sorgente,
       doc: content,
       extensions: [
         basicSetup,
         lintGutter(),
-        languages[format] ? [languages[format], syntaxHighlighting(defaultHighlightStyle)] : [],
+        language ? [language, syntaxHighlighting(defaultHighlightStyle)] : [],
         righeCambiate,
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
@@ -142,12 +158,14 @@ window.hydragram = {
             postToHost({ type: "contentChanged", content: text });
           }
           renderAnteprima(format, text);
+          postRenderOptions(text);
         }),
       ],
     });
     const preview = format === "markdown" ? [anteprimaTesto] : renderers[format] ? [anteprima] : [];
     document.body.append(sorgente, ...preview);
     renderAnteprima(format, content);
+    postRenderOptions(content);
   },
   reload({ content, changedLines }) {
     if (!editor) return;
@@ -160,14 +178,24 @@ window.hydragram = {
     const scrollTop = editor.scrollDOM.scrollTop;
     editor.dispatch({
       changes: { from, to: old.length - end, insert: content.slice(from, content.length - end) },
-      effects: setRigheCambiate.of(changedLines),
+      effects: highlight(changedLines),
       annotations: [ricarica.of(true), isolateHistory.of("full")],
     });
     editor.scrollDOM.scrollTop = scrollTop;
-    clearTimeout(righeCambiateTimer);
-    righeCambiateTimer = setTimeout(() => editor?.dispatch({ effects: setRigheCambiate.of([]) }), 3000);
   },
   setLayout(layout) {
     document.body.dataset.layout = layout;
+  },
+  // A normal edit: reported as contentChanged, undoable on its own, the written line highlighted.
+  setRenderOption({ id, value }) {
+    if (!editor) return;
+    const result = directives[format]?.set(editor.state.doc.toString(), id, value);
+    if (!result) return;
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: result.content },
+      effects: highlight(result.line ? [result.line] : []),
+      annotations: isolateHistory.of("full"),
+      userEvent: "input.renderOption",
+    });
   },
 };

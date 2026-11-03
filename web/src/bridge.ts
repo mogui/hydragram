@@ -4,7 +4,9 @@ export type PageMessage =
   | { type: "renderState"; ok: true }
   | { type: "renderState"; ok: false; line: number; message: string }
   /** A link clicked in the Anteprima testo: `web` for any non-file URL, `file` (a `file://` URL) for local links. */
-  | { type: "openLink"; kind: "web" | "file"; url: string };
+  | { type: "openLink"; kind: "web" | "file"; url: string }
+  /** Current Opzioni di render read from the Sorgente; `disabled` maps an option to the note shown instead of its control. */
+  | { type: "renderOptions"; values: Record<string, string | boolean>; disabled: Record<string, string> };
 
 /** Layout of a Documento in Formato testuale: solo Anteprima, Affiancato, solo Sorgente. */
 export type Layout = "anteprima" | "affiancato" | "sorgente";
@@ -25,10 +27,21 @@ export interface ReloadArgs {
   changedLines: number[];
 }
 
+/** Arguments of the host -> pagina `window.hydragram.setRenderOption` call. */
+export interface RenderOptionArgs {
+  id: string;
+  value: string | boolean;
+}
+
 declare global {
   interface Window {
     webkit?: { messageHandlers: { hydragram: { postMessage(message: PageMessage): void } } };
-    hydragram: { load(args: LoadArgs): void; reload(args: ReloadArgs): void; setLayout(layout: Layout): void };
+    hydragram: {
+      load(args: LoadArgs): void;
+      reload(args: ReloadArgs): void;
+      setLayout(layout: Layout): void;
+      setRenderOption(args: RenderOptionArgs): void;
+    };
   }
 }
 

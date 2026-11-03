@@ -6,6 +6,13 @@ public enum MenuEntry: Equatable, Sendable {
     case undo, redo, cut, copy, paste, selectAll
     case minimize
     case separator
+    indirect case submenu(String, [MenuEntry])
+
+    /// This entry and, for a submenu, every entry inside it.
+    public var flattened: [MenuEntry] {
+        guard case .submenu(_, let entries) = self else { return [self] }
+        return [self] + entries.flatMap(\.flattened)
+    }
 }
 
 public struct MenuSection: Sendable {
@@ -26,6 +33,10 @@ public enum MainMenu {
         MenuSection(title: "Vista", entries: [
             .palette, .paletteCommands, .separator,
             .command(.layoutAnteprima), .command(.layoutAffiancato), .command(.layoutSorgente), .command(.layoutSuccessivo),
+            .separator,
+            .submenu("Opzioni di render", [.command(.opzioniDiRender), .separator] + RenderOption.allCases.map { option in
+                .submenu(option.title, option.values.map { .command(.renderOption(option, $0)) })
+            }),
         ]),
         MenuSection(title: "Finestra", entries: [.minimize]),
     ]
@@ -67,6 +78,7 @@ extension MenuEntry {
         case .selectAll: "Seleziona tutto"
         case .minimize: "Riduci a icona"
         case .separator: ""
+        case .submenu(let title, _): title
         }
     }
 
@@ -76,6 +88,7 @@ extension MenuEntry {
         case .command(.salva): Shortcut("s")
         case .command(.nuovoDocumento): Shortcut("n")
         case .command(.apri): Shortcut("o")
+        case .command(.opzioniDiRender): Shortcut("o", [.command, .option])
         case .command: nil
         case .palette: Shortcut("k")
         case .paletteCommands: Shortcut("p", [.command, .shift])
@@ -89,7 +102,7 @@ extension MenuEntry {
         case .paste: Shortcut("v")
         case .selectAll: Shortcut("a")
         case .minimize: Shortcut("m")
-        case .separator: nil
+        case .separator, .submenu: nil
         }
     }
 }

@@ -12,21 +12,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func mainMenu() -> NSMenu {
         let menu = NSMenu()
         for section in MainMenu.sections {
-            let submenu = NSMenu(title: section.title)
-            for entry in section.entries {
-                guard entry != .separator else {
-                    submenu.addItem(.separator())
-                    continue
-                }
-                let item = submenu.addItem(withTitle: entry.title, action: entry.action, keyEquivalent: entry.shortcut?.key ?? "")
-                if let shortcut = entry.shortcut { item.keyEquivalentModifierMask = shortcut.modifierFlags }
-            }
             let item = NSMenuItem()
-            item.submenu = submenu
+            item.submenu = submenu(section.title, section.entries)
             menu.addItem(item)
         }
         // macOS adds the native tab commands to the Window menu.
         NSApp.windowsMenu = menu.items.last?.submenu
+        return menu
+    }
+
+    private func submenu(_ title: String, _ entries: [MenuEntry]) -> NSMenu {
+        let menu = NSMenu(title: title)
+        for entry in entries {
+            switch entry {
+            case .separator:
+                menu.addItem(.separator())
+            case .submenu(let title, let entries):
+                menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = submenu(title, entries)
+            default:
+                let item = menu.addItem(withTitle: entry.title, action: entry.action, keyEquivalent: entry.shortcut?.key ?? "")
+                if let shortcut = entry.shortcut { item.keyEquivalentModifierMask = shortcut.modifierFlags }
+                // Commands sharing one action (Opzioni di render) are told apart by the command they carry.
+                if case .command(let command) = entry { item.representedObject = command }
+            }
+        }
         return menu
     }
 }
@@ -45,6 +54,8 @@ extension MenuEntry {
         case .command(.mostraNelFinder): #selector(DocumentWindowController.showInFinder(_:))
         case .command(.copiaPercorso): #selector(DocumentWindowController.copyFilePath(_:))
         case .command(.rimuoviDaiFileRecenti): #selector(DocumentWindowController.removeFromFileRecenti(_:))
+        case .command(.opzioniDiRender): #selector(DocumentWindowController.toggleRenderOptions(_:))
+        case .command(.renderOption): #selector(DocumentWindowController.setRenderOption(_:))
         case .palette: #selector(DocumentWindowController.showPalette(_:))
         case .paletteCommands: #selector(DocumentWindowController.showPaletteCommands(_:))
         case .quit: #selector(NSApplication.terminate(_:))
@@ -57,7 +68,7 @@ extension MenuEntry {
         case .paste: #selector(NSText.paste(_:))
         case .selectAll: #selector(NSText.selectAll(_:))
         case .minimize: #selector(NSWindow.performMiniaturize(_:))
-        case .separator: nil
+        case .separator, .submenu: nil
         }
     }
 }

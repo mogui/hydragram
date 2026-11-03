@@ -2,7 +2,7 @@ import HydragramCore
 import XCTest
 
 final class MainMenuTests: XCTestCase {
-    private var entries: [MenuEntry] { MainMenu.sections.flatMap(\.entries) }
+    private var entries: [MenuEntry] { MainMenu.sections.flatMap(\.entries).flatMap(\.flattened) }
 
     func testTheMenuIsTheMinimalNativeOne() {
         XCTAssertEqual(MainMenu.sections.map(\.title), ["Hydragram", "File", "Modifica", "Vista", "Finestra"])
@@ -22,6 +22,14 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(MenuEntry.command(.nuovoDocumento).shortcut, Shortcut("n"))
         XCTAssertEqual(MenuEntry.command(.apri).shortcut, Shortcut("o"))
         XCTAssertEqual(MenuEntry.print.shortcut, Shortcut("p"))
+        XCTAssertEqual(MenuEntry.command(.opzioniDiRender).shortcut, Shortcut("o", [.command, .option]))
+    }
+
+    func testTheOpzioniDiRenderAreASubmenuOfVista() {
+        let vista = MainMenu.sections.first { $0.title == "Vista" }!
+        guard case .submenu("Opzioni di render", let items) = vista.entries.last else { return XCTFail("manca il sottomenu") }
+        XCTAssertEqual(items.first, .command(.opzioniDiRender))
+        XCTAssertTrue(items.contains(.submenu("Tema", RenderOption.mermaidTema.values.map { .command(.renderOption(.mermaidTema, $0)) })))
     }
 
     func testShortcutsAreUniqueAndCommandPStaysWithPrint() {
