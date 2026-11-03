@@ -2,6 +2,7 @@
 public enum Command: CaseIterable, Sendable {
     case layoutAnteprima, layoutAffiancato, layoutSorgente, layoutSuccessivo
     case salva, ricaricaDaDisco, nuovoDocumento, apri, mostraNelFinder, copiaPercorso, rimuoviDaiFileRecenti
+    case controlloAggiornamenti, controllaAggiornamentiOra
 }
 
 extension Command {
@@ -19,6 +20,8 @@ extension Command {
         case .mostraNelFinder: "Mostra nel Finder"
         case .copiaPercorso: "Copia percorso del file"
         case .rimuoviDaiFileRecenti: "Rimuovi dai File recenti"
+        case .controlloAggiornamenti: "Controlla aggiornamenti: attivo/disattivo"
+        case .controllaAggiornamentiOra: "Controlla aggiornamenti ora"
         }
     }
 }

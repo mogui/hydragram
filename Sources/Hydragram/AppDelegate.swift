@@ -2,10 +2,67 @@ import AppKit
 import HydragramCore
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private let controllo = ControlloAggiornamenti(
+        currentVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
+        store: UserDefaults.standard, fetcher: URLSessionFetcher()
+    )
+    /// A banner that arrived with no Documento window open: shown on the next window that becomes key.
+    private var pending: Aggiornamento?
+    private var timer: Timer?
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         _ = DocumentController()
         NSApp.mainMenu = mainMenu()
+    }
+
+    // MARK: Controllo aggiornamenti
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NotificationCenter.default.addObserver(self, selector: #selector(windowDidBecomeKey(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
+        checkAutomatically()
+        timer = Timer.scheduledTimer(withTimeInterval: 24 * 60 * 60, repeats: true) { _ in
+            MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.checkAutomatically() }
+        }
+    }
+
+    private func checkAutomatically() {
+        Task {
+            if let update = await controllo.checkAutomatically() { show(update) }
+        }
+    }
+
+    @objc func toggleControlloAggiornamenti(_ sender: Any?) {
+        controllo.isEnabled.toggle()
+    }
+
+    @objc func checkForUpdatesNow(_ sender: Any?) {
+        Task {
+            switch await controllo.checkNow() {
+            case .disponibile(let update): show(update)
+            case .aggiornata: HUD.show("Hydragram è aggiornata", over: NSApp.keyWindow ?? NSApp.mainWindow)
+            case .errore: HUD.show("Impossibile controllare gli aggiornamenti", over: NSApp.keyWindow ?? NSApp.mainWindow)
+            }
+        }
+    }
+
+    /// The banner goes on the front Documento window.
+    private func show(_ update: Aggiornamento) {
+        guard let front = NSApp.orderedWindows.lazy.compactMap({ $0.windowController as? DocumentWindowController }).first else {
+            pending = update
+            return
+        }
+        pending = nil
+        front.showUpdate(update) { [controllo] in controllo.ignore(update.version) }
+    }
+
+    @objc private func windowDidBecomeKey(_ notification: Notification) {
+        if let pending { show(pending) }
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(toggleControlloAggiornamenti(_:)) { menuItem.state = controllo.isEnabled ? .on : .off }
+        return true
     }
 
     /// Built from `MainMenu`, the registry shared with the Palette comandi.
@@ -46,6 +103,8 @@ extension MenuEntry {
         case .command(.mostraNelFinder): #selector(DocumentWindowController.showInFinder(_:))
         case .command(.copiaPercorso): #selector(DocumentWindowController.copyFilePath(_:))
         case .command(.rimuoviDaiFileRecenti): #selector(DocumentWindowController.removeFromFileRecenti(_:))
+        case .command(.controlloAggiornamenti): #selector(AppDelegate.toggleControlloAggiornamenti(_:))
+        case .command(.controllaAggiornamentiOra): #selector(AppDelegate.checkForUpdatesNow(_:))
         case .palette: #selector(DocumentWindowController.showPalette(_:))
         case .paletteCommands: #selector(DocumentWindowController.showPaletteCommands(_:))
         case .quit: #selector(NSApplication.terminate(_:))
@@ -76,5 +135,38 @@ extension Shortcut {
     var symbols: String {
         (modifiers.contains(.option) ? "⌥" : "") + (modifiers.contains(.shift) ? "⇧" : "") + (modifiers.contains(.command) ? "⌘" : "")
             + key.uppercased()
+    }
+}
+
+/// Transient message at the bottom left of the window (centre of the screen with no window), as in the prototype.
+private enum HUD {
+    static func show(_ text: String, over window: NSWindow?) {
+        let label = NSTextField(labelWithString: text)
+        label.font = .systemFont(ofSize: 12)
+        label.textColor = .white
+        let size = label.fittingSize
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: size.width + 24, height: size.height + 14), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.ignoresMouseEvents = true
+        let background = NSView(frame: panel.contentLayoutRect)
+        background.wantsLayer = true
+        background.layer?.cornerRadius = 8
+        background.layer?.backgroundColor = NSColor(srgbRed: 0.08, green: 0.08, blue: 0.09, alpha: 0.92).cgColor
+        label.frame = NSRect(x: 12, y: 7, width: size.width, height: size.height)
+        background.addSubview(label)
+        panel.contentView = background
+        if let window {
+            panel.setFrameOrigin(NSPoint(x: window.frame.minX + 14, y: window.frame.minY + 14))
+            window.addChildWindow(panel, ordered: .above)
+        } else {
+            panel.center()
+            panel.orderFrontRegardless()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            panel.parent?.removeChildWindow(panel)
+            panel.orderOut(nil)
+        }
     }
 }

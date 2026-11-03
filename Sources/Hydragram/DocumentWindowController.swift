@@ -14,6 +14,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private let layoutControl = NSSegmentedControl()
     private let status = StatusDot()
     private let banner = BannerView()
+    private let updateBanner = UpdateBannerView()
     private var layout: Layout = .affiancato
     private var palette: PalettePanel?
     /// Excalidraw and Documenti without Sorgente have no Layout.
@@ -33,11 +34,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         )
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
-        let content = NSStackView(views: [banner, webView])
+        let content = NSStackView(views: [updateBanner, banner, webView])
         content.orientation = .vertical
         content.spacing = 0
         content.alignment = .width
         banner.isHidden = true
+        updateBanner.isHidden = true
         window.contentView = content
         window.tabbingMode = .automatic
         window.center()
@@ -156,6 +158,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         hydragramDocument?.session?.reloadFromDisk()
     }
 
+    // MARK: Controllo aggiornamenti
+
+    func showUpdate(_ update: Aggiornamento, onIgnore: @escaping () -> Void) {
+        updateBanner.show(update, onIgnore: onIgnore)
+    }
+
     // MARK: Layout
 
     private func apply(_ newLayout: Layout) {
@@ -215,7 +223,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti: hydragramDocument?.fileURL != nil
         case .ricaricaDaDisco:
             hydragramDocument?.fileURL != nil && hydragramDocument?.session.map { $0.banner != .fileEliminato } == true
-        case .salva, .nuovoDocumento, .apri: true
+        case .salva, .nuovoDocumento, .apri, .controlloAggiornamenti, .controllaAggiornamentiOra: true
         }
     }
 
@@ -409,6 +417,66 @@ private final class BannerView: NSStackView {
         case reloadButton: onReload?()
         case keepMineButton: onKeepMine?()
         default: onSave?()
+        }
+    }
+}
+
+/// Banner "Hydragram X.Y.Z disponibile": the app never runs brew, it copies the command.
+private final class UpdateBannerView: NSStackView {
+    private let message = NSTextField(labelWithString: "")
+    private let copyButton = NSButton(title: "Copia comando", target: nil, action: nil)
+    private let notesButton = NSButton(title: "Note di rilascio", target: nil, action: nil)
+    private let ignoreButton = NSButton(title: "Ignora questa versione", target: nil, action: nil)
+    private let closeButton = NSButton(title: "", target: nil, action: nil)
+    private var update: Aggiornamento?
+    private var onIgnore: (() -> Void)?
+
+    init() {
+        super.init(frame: .zero)
+        orientation = .horizontal
+        spacing = 10
+        edgeInsets = NSEdgeInsets(top: 7, left: 14, bottom: 7, right: 14)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor(srgbRed: 0.12, green: 0.2, blue: 0.32, alpha: 1).cgColor
+        message.font = .systemFont(ofSize: 12.5)
+        message.textColor = NSColor(srgbRed: 0.78, green: 0.87, blue: 0.98, alpha: 1)
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Chiudi")
+        closeButton.isBordered = false
+        for button in [copyButton, notesButton, ignoreButton] {
+            button.bezelStyle = .rounded
+            button.controlSize = .small
+        }
+        for button in [copyButton, notesButton, ignoreButton, closeButton] {
+            button.target = self
+            button.action = #selector(clicked(_:))
+        }
+        [message, spacer, copyButton, notesButton, ignoreButton, closeButton].forEach(addArrangedSubview)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ update: Aggiornamento, onIgnore: @escaping () -> Void) {
+        self.update = update
+        self.onIgnore = onIgnore
+        message.stringValue = "Hydragram \(update.version) disponibile"
+        isHidden = false
+    }
+
+    @objc private func clicked(_ sender: NSButton) {
+        switch sender {
+        case copyButton:
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString("brew upgrade --cask hydragram", forType: .string)
+        case notesButton:
+            if let url = update?.notesURL { NSWorkspace.shared.open(url) }
+        case ignoreButton:
+            onIgnore?()
+            isHidden = true
+        default:
+            isHidden = true
         }
     }
 }
