@@ -6,6 +6,7 @@ import { Annotation, type Extension, StateEffect, StateField } from "@codemirror
 import { Decoration, type DecorationSet } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
 import { postToHost } from "./bridge";
+import { d2Language } from "./d2-language";
 import { dotLanguage } from "./dot-language";
 import { renderMarkdown } from "./markdown";
 import { mermaidLanguage } from "./mermaid-language";
@@ -29,7 +30,9 @@ const languages: Partial<Record<string, Extension>> = {
   markdown: markdown({ base: markdownLanguage }),
   plantuml: plantumlLanguage,
   dot: dotLanguage,
+  d2: d2Language,
 };
+
 
 let editor: EditorView | undefined;
 let renderToken = 0;

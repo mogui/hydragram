@@ -79,8 +79,12 @@ export const renderDot: Renderer = async (sorgente) => {
   return { error: { line: Number(message.match(/in line (\d+)/)?.[1] ?? 1), message } };
 };
 
+// D2 module (worker + WASM) is imported only on the first D2 render.
+const renderD2: Renderer = async (...args) => (await import("./d2")).renderD2(...args);
+
 export const renderers: Partial<Record<string, Renderer>> = {
   mermaid: renderMermaid,
   plantuml: renderPlantuml,
   dot: renderDot,
+  d2: renderD2,
 };
