@@ -1,8 +1,10 @@
-import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { defaultHighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { EditorView, basicSetup } from "codemirror";
 import { postToHost } from "./bridge";
+import { dotLanguage } from "./dot-language";
 import { mermaidLanguage } from "./mermaid-language";
+import { plantumlLanguage } from "./plantuml-language";
 import { renderers } from "./renderers";
 import { zoomPan } from "./zoom-pan";
 import "./style.css";
@@ -13,6 +15,12 @@ const anteprima = document.createElement("div");
 anteprima.className = "anteprima";
 anteprima.dataset.testid = "anteprima";
 const vista = zoomPan(anteprima);
+
+const languages: Partial<Record<string, StreamLanguage<unknown>>> = {
+  mermaid: mermaidLanguage,
+  plantuml: plantumlLanguage,
+  dot: dotLanguage,
+};
 
 let editor: EditorView | undefined;
 let renderToken = 0;
@@ -69,7 +77,7 @@ window.hydragram = {
       extensions: [
         basicSetup,
         lintGutter(),
-        format === "mermaid" ? [mermaidLanguage, syntaxHighlighting(defaultHighlightStyle)] : [],
+        languages[format] ? [languages[format], syntaxHighlighting(defaultHighlightStyle)] : [],
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           const text = update.state.doc.toString();

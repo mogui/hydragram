@@ -1,0 +1,3 @@
+@startuml
+Inizio -> Fine : messaggio
+@enduml

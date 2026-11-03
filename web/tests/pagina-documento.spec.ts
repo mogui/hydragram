@@ -52,7 +52,13 @@ test("a Documento without Sorgente shows no Sorgente and reports a successful re
   expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
 });
 
-const templates = { mermaid: "template.mmd", markdown: "template.md", excalidraw: "template.excalidraw" };
+const templates = {
+  mermaid: "template.mmd",
+  plantuml: "template.puml",
+  dot: "template.gv",
+  markdown: "template.md",
+  excalidraw: "template.excalidraw",
+};
 
 for (const [format, file] of Object.entries(templates)) {
   test(`the ${format} template of Cmd+N opens and renders without error`, async ({ page }) => {
@@ -62,7 +68,7 @@ for (const [format, file] of Object.entries(templates)) {
 
     await expect.poll(() => sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
     expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ ok: false }));
-    if (format === "mermaid") await expect(anteprima(page).locator("svg")).toContainText("Fine");
+    if (["mermaid", "plantuml", "dot"].includes(format)) await expect(anteprima(page).locator("svg")).toContainText("Fine");
   });
 }
 
@@ -126,4 +132,75 @@ test("zooming and panning the Anteprima moves the diagram without changing the S
 
   await expect(sorgente(page)).toHaveText("graph TDAlpha-->Beta");
   expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ type: "contentChanged" }));
+});
+
+test("a valid PlantUML Sorgente renders an SVG in the Anteprima and reports a successful render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\nAlice -> Bob : ciao\n@enduml");
+
+  await expect(anteprima(page).locator("svg")).toContainText("Bob");
+  expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
+});
+
+const lastRenderState = async (page: Page) =>
+  ((await sentToHost(page)) as any[]).filter((m) => m.type === "renderState").at(-1);
+
+test("an invalid PlantUML Sorgente reports the error line and the Anteprima keeps the last valid render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\nAlice -> Bob : ciao\nBob -> Carol\n@enduml");
+  await expect(anteprima(page).locator("svg")).toContainText("Carol");
+
+  await sorgente(page).getByText("Alice -> Bob : ciao").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("\nfoo bar ((");
+
+  await expect.poll(() => lastRenderState(page)).toMatchObject({ type: "renderState", ok: false, line: 3 });
+  await expect(anteprima(page).locator("svg")).toContainText("Carol");
+  await expect(anteprima(page)).toHaveAttribute("data-state", "error");
+});
+
+test("a PlantUML !include of the standard library reports that it is not included, on its line", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\nAlice -> Bob\n!include <C4/C4_Context>\n@enduml");
+
+  await expect.poll(() => lastRenderState(page)).toEqual({
+    type: "renderState",
+    ok: false,
+    line: 3,
+    message: "Libreria standard PlantUML non inclusa: <C4/C4_Context>",
+  });
+});
+
+test("a PlantUML !include of a local file reports that it is not supported, on its line", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\n!include styles/common.puml\nAlice -> Bob\n@enduml");
+
+  await expect.poll(() => lastRenderState(page)).toEqual({
+    type: "renderState",
+    ok: false,
+    line: 2,
+    message: "Inclusione di file non supportata: styles/common.puml",
+  });
+});
+
+test("a valid Graphviz DOT Sorgente renders an SVG in the Anteprima and reports a successful render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n}");
+
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+  expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
+});
+
+test("an invalid Graphviz DOT Sorgente reports the error line and the Anteprima keeps the last valid render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n  Beta -> Gamma\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+
+  await sorgente(page).getByText("Alfa -> Beta").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" [color=");
+
+  await expect.poll(() => lastRenderState(page)).toMatchObject({ type: "renderState", ok: false, line: 2 });
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+  await expect(anteprima(page)).toHaveAttribute("data-state", "error");
 });

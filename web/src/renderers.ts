@@ -26,4 +26,61 @@ export const renderMermaid: Renderer = async (sorgente) => {
   }
 };
 
-export const renderers: Partial<Record<string, Renderer>> = { mermaid: renderMermaid };
+// One Viz.js (Graphviz WASM) instance, shared by DOT and PlantUML, loaded on first use.
+let viz: ReturnType<typeof import("@viz-js/viz").instance> | undefined;
+const vizInstance = () => (viz ??= import("@viz-js/viz").then((m) => m.instance()));
+
+let plantuml: Promise<typeof import("@plantuml/core")> | undefined;
+const loadPlantuml = () =>
+  (plantuml ??= (async () => {
+    (globalThis as any).PLANTUML_VIZ = { instance: vizInstance };
+    await Promise.all([
+      import("@plantuml/core/themes.js"),
+      import("@plantuml/core/emoji.js"),
+      import("@plantuml/core/openiconic.js"),
+    ]);
+    return import("@plantuml/core");
+  })());
+
+export const renderPlantuml: Renderer = async (sorgente) => {
+  const { renderToString } = await loadPlantuml();
+  const svg = await new Promise<string>((resolve, reject) =>
+    renderToString(sorgente.split(/\r\n|\r|\n/), resolve, reject, { dark: false }),
+  ).catch((error) => ({ error: { line: 1, message: String(error) } }));
+  if (typeof svg !== "string") return svg;
+  return plantumlError(svg) ?? { svg };
+};
+
+// TeaVM PlantUML reports syntax errors as a successful SVG that echoes the Sorgente under "[From textarea (line N) ]".
+function plantumlError(svg: string): RenderResult | undefined {
+  const texts = [...new DOMParser().parseFromString(svg, "image/svg+xml").querySelectorAll("text")]
+    .map((text) => text.textContent?.trim() ?? "")
+    .filter(Boolean);
+  const marker = texts.findIndex((text) => /^\[From .* \(line \d+\) \]$/.test(text));
+  if (marker < 0) return undefined;
+  const line = Number(texts[marker].match(/\(line (\d+)\)/)![1]);
+  const message = texts.at(-1)!;
+  const included = message.match(/^cannot include (.+)$/)?.[1];
+  if (!included) return { error: { line, message } };
+  return {
+    error: {
+      line,
+      message: included.startsWith("<")
+        ? `Libreria standard PlantUML non inclusa: ${included}`
+        : `Inclusione di file non supportata: ${included}`,
+    },
+  };
+}
+
+export const renderDot: Renderer = async (sorgente) => {
+  const result = (await vizInstance()).render(sorgente, { format: "svg" });
+  if (result.status === "success") return { svg: result.output! };
+  const message = result.errors.find((error) => error.level === "error")?.message ?? "Errore Graphviz";
+  return { error: { line: Number(message.match(/in line (\d+)/)?.[1] ?? 1), message } };
+};
+
+export const renderers: Partial<Record<string, Renderer>> = {
+  mermaid: renderMermaid,
+  plantuml: renderPlantuml,
+  dot: renderDot,
+};
