@@ -3,6 +3,7 @@ import Foundation
 /// Persistent key-value storage behind the Memoria per file; `UserDefaults` in the app.
 public protocol KeyValueStore: AnyObject {
     func dictionary(forKey key: String) -> [String: Any]?
+    func array(forKey key: String) -> [Any]?
     func set(_ value: Any?, forKey key: String)
 }
 
@@ -26,6 +27,12 @@ public final class MemoriaPerFile {
         var entry = entry(for: file)
         entry["layout"] = layout.rawValue
         entries[Self.path(of: file)] = entry
+        store.set(entries, forKey: Self.key)
+    }
+
+    func forget(_ file: URL) {
+        var entries = store.dictionary(forKey: Self.key) ?? [:]
+        entries[Self.path(of: file)] = nil
         store.set(entries, forKey: Self.key)
     }
 

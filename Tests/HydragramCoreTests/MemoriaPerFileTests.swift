@@ -3,12 +3,6 @@ import HydragramCore
 import XCTest
 
 final class MemoriaPerFileTests: XCTestCase {
-    private final class InMemoryStore: KeyValueStore {
-        var values: [String: Any] = [:]
-        func dictionary(forKey key: String) -> [String: Any]? { values[key] as? [String: Any] }
-        func set(_ value: Any?, forKey key: String) { values[key] = value }
-    }
-
     private let diagram = URL(fileURLWithPath: "/Users/me/diagrams/flow.mmd")
     private let other = URL(fileURLWithPath: "/Users/me/diagrams/other.mmd")
 

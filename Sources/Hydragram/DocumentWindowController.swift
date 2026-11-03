@@ -14,6 +14,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private let layoutControl = NSSegmentedControl()
     private let status = StatusDot()
     private var layout: Layout = .affiancato
+    private var palette: PalettePanel?
     /// Excalidraw and Documenti without Sorgente have no Layout.
     private let hasLayout: Bool
 
@@ -58,6 +59,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     private func setUpChrome(for document: Document) {
         pill.show(format: document.format, fileURL: document.fileURL)
+        pill.onClick = { [weak self] in self?.showPalette(nil) }
 
         layoutControl.segmentCount = Self.segments.count
         layoutControl.trackingMode = .selectOne
@@ -144,7 +146,80 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     @objc func showLayoutSorgente(_ sender: Any?) { apply(.sorgente) }
     @objc func showNextLayout(_ sender: Any?) { apply(layout.next) }
 
+    // MARK: Palette comandi
+
+    @objc func showPalette(_ sender: Any?) { openPalette(query: "") }
+    @objc func showPaletteCommands(_ sender: Any?) { openPalette(query: ">") }
+
+    private func openPalette(query: String) {
+        guard let window else { return }
+        palette?.dismiss()
+        let panel = PalettePanel(query: query, results: { [weak self] in self?.paletteResults($0) ?? [] }) { [weak self] in
+            self?.choose($0)
+        }
+        panel.show(over: pill, in: window)
+        palette = panel
+    }
+
+    private func paletteResults(_ query: String) -> [PaletteItem] {
+        Palette.results(
+            query: query, recenti: DocumentController.fileRecenti.urls,
+            current: hydragramDocument?.fileURL, commands: Command.allCases.filter(isAvailable)
+        )
+    }
+
+    /// Commands run through the responder chain, exactly as their menu item does.
+    private func choose(_ item: PaletteItem) {
+        switch item {
+        case .file(let url):
+            (NSDocumentController.shared as? DocumentController)?.open([url])
+        case .command(let command):
+            guard let action = MenuEntry.command(command).action else { return }
+            NSApp.sendAction(action, to: nil, from: self)
+        }
+    }
+
+    /// Commands that make no sense for this Documento: hidden in the Palette, disabled in the menu.
+    private func isAvailable(_ command: Command) -> Bool {
+        switch command {
+        case .layoutAnteprima, .layoutAffiancato, .layoutSorgente, .layoutSuccessivo: hasLayout
+        case .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti: hydragramDocument?.fileURL != nil
+        case .salva, .nuovoDocumento, .apri: true
+        }
+    }
+
+    // MARK: File
+
+    @objc func showInFinder(_ sender: Any?) {
+        guard let url = hydragramDocument?.fileURL else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    @objc func copyFilePath(_ sender: Any?) {
+        guard let url = hydragramDocument?.fileURL else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.path, forType: .string)
+    }
+
+    @objc func removeFromFileRecenti(_ sender: Any?) {
+        guard let url = hydragramDocument?.fileURL else { return }
+        DocumentController.fileRecenti.remove(url)
+    }
+
+    func printOperation(printInfo: NSPrintInfo) -> NSPrintOperation {
+        let operation = webView.printOperation(with: printInfo)
+        operation.view?.frame = webView.bounds
+        return operation
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(showPalette(_:)), #selector(showPaletteCommands(_:)): return true
+        case #selector(showInFinder(_:)): return isAvailable(.mostraNelFinder)
+        case #selector(copyFilePath(_:)): return isAvailable(.copiaPercorso)
+        case #selector(removeFromFileRecenti(_:)): return isAvailable(.rimuoviDaiFileRecenti)
+        default: break
+        }
         let itemLayout: Layout? = switch menuItem.action {
         case #selector(showLayoutAnteprima(_:)): .anteprima
         case #selector(showLayoutAffiancato(_:)): .affiancato
@@ -220,6 +295,14 @@ private final class TitlePill: NSStackView {
         formatLabel.stringValue = format.displayName
         nameLabel.stringValue = fileURL?.lastPathComponent ?? "Senza titolo"
         folderLabel.stringValue = fileURL.map { ($0.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath } ?? ""
+    }
+
+    var onClick: (() -> Void)?
+
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick?()
     }
 
     func showModified(_ modified: Bool) {

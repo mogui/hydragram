@@ -1,4 +1,5 @@
 import AppKit
+import HydragramCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -7,48 +8,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = mainMenu()
     }
 
+    /// Built from `MainMenu`, the registry shared with the Palette comandi.
     private func mainMenu() -> NSMenu {
         let menu = NSMenu()
-        let appItem = NSMenuItem()
-        appItem.submenu = NSMenu(title: "Hydragram")
-        appItem.submenu?.addItem(withTitle: "Esci da Hydragram", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        menu.addItem(appItem)
-
-        let fileItem = NSMenuItem()
-        fileItem.submenu = NSMenu(title: "File")
-        fileItem.submenu?.addItem(withTitle: "Nuovo...", action: #selector(NSDocumentController.newDocument(_:)), keyEquivalent: "n")
-        fileItem.submenu?.addItem(withTitle: "Apri...", action: #selector(NSDocumentController.openDocument(_:)), keyEquivalent: "o")
-        fileItem.submenu?.addItem(withTitle: "Chiudi", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        fileItem.submenu?.addItem(withTitle: "Salva", action: #selector(NSDocument.save(_:)), keyEquivalent: "s")
-        menu.addItem(fileItem)
-
-        let editItem = NSMenuItem()
-        editItem.submenu = NSMenu(title: "Modifica")
-        editItem.submenu?.addItem(withTitle: "Annulla", action: Selector(("undo:")), keyEquivalent: "z")
-        editItem.submenu?.addItem(withTitle: "Ripeti", action: Selector(("redo:")), keyEquivalent: "Z")
-        editItem.submenu?.addItem(.separator())
-        editItem.submenu?.addItem(withTitle: "Taglia", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editItem.submenu?.addItem(withTitle: "Copia", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editItem.submenu?.addItem(withTitle: "Incolla", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editItem.submenu?.addItem(withTitle: "Seleziona tutto", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        menu.addItem(editItem)
-
-        // Layout commands; #8 replaces this with the command registry.
-        let viewItem = NSMenuItem()
-        viewItem.submenu = NSMenu(title: "Vista")
-        viewItem.submenu?.addItem(withTitle: "Solo Anteprima", action: #selector(DocumentWindowController.showLayoutAnteprima(_:)), keyEquivalent: "")
-        viewItem.submenu?.addItem(withTitle: "Affiancato", action: #selector(DocumentWindowController.showLayoutAffiancato(_:)), keyEquivalent: "")
-        viewItem.submenu?.addItem(withTitle: "Solo Sorgente", action: #selector(DocumentWindowController.showLayoutSorgente(_:)), keyEquivalent: "")
-        viewItem.submenu?.addItem(withTitle: "Layout successivo", action: #selector(DocumentWindowController.showNextLayout(_:)), keyEquivalent: "\\")
-        menu.addItem(viewItem)
-
+        for section in MainMenu.sections {
+            let submenu = NSMenu(title: section.title)
+            for entry in section.entries {
+                guard entry != .separator else {
+                    submenu.addItem(.separator())
+                    continue
+                }
+                let item = submenu.addItem(withTitle: entry.title, action: entry.action, keyEquivalent: entry.shortcut?.key ?? "")
+                if let shortcut = entry.shortcut { item.keyEquivalentModifierMask = shortcut.modifierFlags }
+            }
+            let item = NSMenuItem()
+            item.submenu = submenu
+            menu.addItem(item)
+        }
         // macOS adds the native tab commands to the Window menu.
-        let windowItem = NSMenuItem()
-        let windowMenu = NSMenu(title: "Finestra")
-        windowMenu.addItem(withTitle: "Riduci a icona", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        windowItem.submenu = windowMenu
-        menu.addItem(windowItem)
-        NSApp.windowsMenu = windowMenu
+        NSApp.windowsMenu = menu.items.last?.submenu
         return menu
+    }
+}
+
+extension MenuEntry {
+    /// The action sent through the responder chain, by the menu and by the Palette comandi alike.
+    var action: Selector? {
+        switch self {
+        case .command(.layoutAnteprima): #selector(DocumentWindowController.showLayoutAnteprima(_:))
+        case .command(.layoutAffiancato): #selector(DocumentWindowController.showLayoutAffiancato(_:))
+        case .command(.layoutSorgente): #selector(DocumentWindowController.showLayoutSorgente(_:))
+        case .command(.layoutSuccessivo): #selector(DocumentWindowController.showNextLayout(_:))
+        case .command(.salva): #selector(NSDocument.save(_:))
+        case .command(.nuovoDocumento): #selector(NSDocumentController.newDocument(_:))
+        case .command(.apri): #selector(NSDocumentController.openDocument(_:))
+        case .command(.mostraNelFinder): #selector(DocumentWindowController.showInFinder(_:))
+        case .command(.copiaPercorso): #selector(DocumentWindowController.copyFilePath(_:))
+        case .command(.rimuoviDaiFileRecenti): #selector(DocumentWindowController.removeFromFileRecenti(_:))
+        case .palette: #selector(DocumentWindowController.showPalette(_:))
+        case .paletteCommands: #selector(DocumentWindowController.showPaletteCommands(_:))
+        case .quit: #selector(NSApplication.terminate(_:))
+        case .close: #selector(NSWindow.performClose(_:))
+        case .print: #selector(NSDocument.printDocument(_:))
+        case .undo: Selector(("undo:"))
+        case .redo: Selector(("redo:"))
+        case .cut: #selector(NSText.cut(_:))
+        case .copy: #selector(NSText.copy(_:))
+        case .paste: #selector(NSText.paste(_:))
+        case .selectAll: #selector(NSText.selectAll(_:))
+        case .minimize: #selector(NSWindow.performMiniaturize(_:))
+        case .separator: nil
+        }
+    }
+}
+
+extension Shortcut {
+    var modifierFlags: NSEvent.ModifierFlags {
+        var flags: NSEvent.ModifierFlags = []
+        if modifiers.contains(.command) { flags.insert(.command) }
+        if modifiers.contains(.shift) { flags.insert(.shift) }
+        if modifiers.contains(.option) { flags.insert(.option) }
+        return flags
+    }
+
+    /// As shown next to a command in the Palette comandi, e.g. `⇧⌘P`.
+    var symbols: String {
+        (modifiers.contains(.option) ? "⌥" : "") + (modifiers.contains(.shift) ? "⇧" : "") + (modifiers.contains(.command) ? "⌘" : "")
+            + key.uppercased()
     }
 }

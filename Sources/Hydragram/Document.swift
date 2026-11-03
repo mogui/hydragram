@@ -57,6 +57,13 @@ final class Document: NSDocument {
         }
     }
 
+    override func printOperation(withSettings printSettings: [NSPrintInfo.AttributeKey: Any]) throws -> NSPrintOperation {
+        guard let controller = windowControllers.first as? DocumentWindowController else {
+            return try super.printOperation(withSettings: printSettings)
+        }
+        return controller.printOperation(printInfo: printInfo)
+    }
+
     /// Mirrors the Sessione's Modifiche non salvate in the native indicator.
     func syncModificheNonSalvate() {
         guard let session else { return }

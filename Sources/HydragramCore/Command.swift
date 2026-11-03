@@ -1,0 +1,23 @@
+/// Command registry: the single list that feeds the Palette comandi and the native menu.
+public enum Command: CaseIterable, Sendable {
+    case layoutAnteprima, layoutAffiancato, layoutSorgente, layoutSuccessivo
+    case salva, nuovoDocumento, apri, mostraNelFinder, copiaPercorso, rimuoviDaiFileRecenti
+}
+
+extension Command {
+    /// The name shown in the Palette comandi and in the menu.
+    public var title: String {
+        switch self {
+        case .layoutAnteprima: "Layout: Solo Anteprima"
+        case .layoutAffiancato: "Layout: Affiancato"
+        case .layoutSorgente: "Layout: Solo Sorgente"
+        case .layoutSuccessivo: "Layout: Successivo"
+        case .salva: "Salva"
+        case .nuovoDocumento: "Nuovo Documento..."
+        case .apri: "Apri..."
+        case .mostraNelFinder: "Mostra nel Finder"
+        case .copiaPercorso: "Copia percorso del file"
+        case .rimuoviDaiFileRecenti: "Rimuovi dai File recenti"
+        }
+    }
+}
