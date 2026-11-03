@@ -52,7 +52,7 @@ test("a Documento without Sorgente shows no Sorgente and reports a successful re
   expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
 });
 
-const templates = { mermaid: "template.mmd", markdown: "template.md", excalidraw: "template.excalidraw" };
+const templates = { mermaid: "template.mmd", markdown: "template.md", excalidraw: "template.excalidraw", d2: "template.d2" };
 
 for (const [format, file] of Object.entries(templates)) {
   test(`the ${format} template of Cmd+N opens and renders without error`, async ({ page }) => {
@@ -62,7 +62,7 @@ for (const [format, file] of Object.entries(templates)) {
 
     await expect.poll(() => sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
     expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ ok: false }));
-    if (format === "mermaid") await expect(anteprima(page).locator("svg")).toContainText("Fine");
+    if (format === "mermaid" || format === "d2") await expect(anteprima(page).locator("> svg")).toContainText("Fine");
   });
 }
 
@@ -126,4 +126,60 @@ test("zooming and panning the Anteprima moves the diagram without changing the S
 
   await expect(sorgente(page)).toHaveText("graph TDAlpha-->Beta");
   expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ type: "contentChanged" }));
+});
+
+test("a valid D2 Sorgente renders an SVG in the Anteprima and reports a successful render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "Alpha -> Beta");
+
+  await expect(anteprima(page).locator("> svg")).toContainText("Beta", { timeout: 15_000 });
+  expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
+});
+
+test("an invalid D2 Sorgente reports the error line and the Anteprima keeps the last valid render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "Alpha -> Beta\nGamma\nDelta");
+  await expect(anteprima(page).locator("> svg")).toContainText("Gamma", { timeout: 15_000 });
+
+  await sorgente(page).getByText("Gamma").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(".shape: nonsense");
+
+  await expect.poll(() => sentToHost(page)).toContainEqual(
+    expect.objectContaining({ type: "renderState", ok: false, line: 2 }),
+  );
+  await expect(anteprima(page).locator("> svg")).toContainText("Gamma");
+  await expect(anteprima(page)).toHaveAttribute("data-state", "error");
+});
+
+const d2Asset = /\/assets\/d2-[^/]*\.(js|wasm)$/;
+
+test("a non-D2 Documento does not load the D2 WASM", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+
+  expect(requests.filter((url) => d2Asset.test(url))).toEqual([]);
+});
+
+test("a D2 Documento loads the D2 WASM and reports a successful render only once the SVG exists", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  await openWithStubHost(page);
+  await page.evaluate(() => {
+    const handler = (window as any).webkit.messageHandlers.hydragram;
+    const post = handler.postMessage;
+    (window as any).okWithoutSvg = false;
+    handler.postMessage = (m: any) => {
+      if (m.type === "renderState" && m.ok && !document.querySelector("[data-testid=anteprima] > svg")) (window as any).okWithoutSvg = true;
+      post(m);
+    };
+  });
+  await load(page, "d2", "Alpha -> Beta");
+
+  await expect.poll(() => sentToHost(page), { timeout: 15_000 }).toContainEqual({ type: "renderState", ok: true });
+  expect(await page.evaluate(() => (window as any).okWithoutSvg)).toBe(false);
+  expect(requests.filter((url) => url.endsWith(".wasm") && d2Asset.test(url))).toHaveLength(1);
 });

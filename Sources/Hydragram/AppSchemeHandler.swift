@@ -14,7 +14,10 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
-        let mimeType = UTType(filenameExtension: fileURL.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        // UTType has no MIME type for .wasm; WebAssembly.instantiateStreaming requires application/wasm.
+        let mimeType = fileURL.pathExtension == "wasm"
+            ? "application/wasm"
+            : UTType(filenameExtension: fileURL.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
         task.didReceive(URLResponse(url: url, mimeType: mimeType, expectedContentLength: data.count, textEncodingName: nil))
         task.didReceive(data)
         task.didFinish()

@@ -10,7 +10,7 @@ final class NewDocumentTests: XCTestCase {
     )
 
     func testNewDocumentOffersMermaidMarkdownAndExcalidraw() {
-        XCTAssertEqual(Set(templates.formats), [.mermaid, .markdown, .excalidraw])
+        XCTAssertEqual(Set(templates.formats), [.mermaid, .markdown, .excalidraw, .d2])
     }
 
     func testEveryOfferedTemplateReopensAsTheSameFormatoAndSorgente() throws {

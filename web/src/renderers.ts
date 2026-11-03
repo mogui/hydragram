@@ -26,4 +26,7 @@ export const renderMermaid: Renderer = async (sorgente) => {
   }
 };
 
-export const renderers: Partial<Record<string, Renderer>> = { mermaid: renderMermaid };
+// D2 module (worker + WASM) is imported only on the first D2 render.
+const renderD2: Renderer = async (...args) => (await import("./d2")).renderD2(...args);
+
+export const renderers: Partial<Record<string, Renderer>> = { mermaid: renderMermaid, d2: renderD2 };
