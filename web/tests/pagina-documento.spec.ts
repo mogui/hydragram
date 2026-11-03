@@ -50,3 +50,65 @@ test("a Documento without Sorgente shows no Sorgente and reports a successful re
   await expect(sorgente(page)).toHaveCount(0);
   expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
 });
+
+test("an invalid Mermaid Sorgente reports the error line and the Anteprima keeps the last valid render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta\nBeta-->Gamma");
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+
+  await sorgente(page).getByText("Alpha-->Beta").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("[[(");
+
+  await expect.poll(() => sentToHost(page)).toContainEqual(
+    expect.objectContaining({ type: "renderState", ok: false, line: 2 }),
+  );
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+  await expect(anteprima(page)).toHaveAttribute("data-state", "error");
+});
+
+test("the error line of a Mermaid Sorgente with frontmatter counts the frontmatter lines", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "---\ntitle: Esempio\n---\ngraph TD\nAlpha-->Beta[[(\nBeta-->Gamma");
+
+  await expect.poll(() => sentToHost(page)).toContainEqual(
+    expect.objectContaining({ type: "renderState", ok: false, line: 5 }),
+  );
+});
+
+test("an invalid Mermaid Sorgente marks the error line in the Sorgente", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta[[(\nBeta-->Gamma");
+
+  const marker = page.locator(".cm-lint-marker-error");
+  await expect(marker).toHaveCount(1);
+  const markerBox = await marker.boundingBox();
+  const line2Box = await page.locator(".cm-line").nth(1).boundingBox();
+  expect(markerBox!.y + markerBox!.height / 2).toBeGreaterThan(line2Box!.y);
+  expect(markerBox!.y + markerBox!.height / 2).toBeLessThan(line2Box!.y + line2Box!.height);
+});
+
+test("zooming and panning the Anteprima moves the diagram without changing the Sorgente", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta");
+  const svg = anteprima(page).locator("svg");
+  await expect(svg).toContainText("Beta");
+  const before = (await svg.boundingBox())!;
+
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.keyboard.down("Meta");
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up("Meta");
+  await expect.poll(async () => (await svg.boundingBox())!.width).toBeGreaterThan(before.width * 1.2);
+
+  const zoomed = (await svg.boundingBox())!;
+  const from = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 50, from.y + 30, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await svg.boundingBox())!.x).toBeCloseTo(zoomed.x + 50, 0);
+
+  await expect(sorgente(page)).toHaveText("graph TDAlpha-->Beta");
+  expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ type: "contentChanged" }));
+});
