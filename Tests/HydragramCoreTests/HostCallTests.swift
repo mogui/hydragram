@@ -6,21 +6,21 @@ final class HostCallTests: XCTestCase {
     /// Runs a host call against a stub page and returns the argument `window.hydragram.load` received.
     private func loadArgument(of script: String) -> [String: Any]? {
         let context = JSContext()!
-        context.evaluateScript("var window = { hydragram: { load: function (a) { window.received = a; } } };")
+        context.evaluateScript("var window = { hydragram: { load: function (a) { window.received = a; }, setLayout: function (l) { window.received = { layout: l }; } } };")
         context.evaluateScript(script)
         XCTAssertNil(context.exception, "\(context.exception!)")
         return context.evaluateScript("window.received").toDictionary() as? [String: Any]
     }
 
     func testLoadDeliversFormatAndContentToThePage() {
-        let arg = loadArgument(of: HostCall.load(format: .mermaid, content: "graph TD\nA-->B"))
+        let arg = loadArgument(of: HostCall.load(format: .mermaid, content: "graph TD\nA-->B", layout: .affiancato))
         XCTAssertEqual(arg?["format"] as? String, "mermaid")
         XCTAssertEqual(arg?["content"] as? String, "graph TD\nA-->B")
     }
 
     func testLoadDeliversContentWithSpecialCharactersUnchanged() {
         let content = "a \"quoted\" 'single' \\ back\nnew\rline \u{2028} \u{2029} </script> ${x} `tick`"
-        let script = HostCall.load(format: .markdown, content: content)
+        let script = HostCall.load(format: .markdown, content: content, layout: .affiancato)
         XCTAssertEqual(loadArgument(of: script)?["content"] as? String, content)
         XCTAssertFalse(script.contains("</script>"))
         XCTAssertFalse(script.contains("\u{2028}"))
@@ -30,7 +30,7 @@ final class HostCallTests: XCTestCase {
     func testLoadWithoutSorgenteDeliversNullContent() {
         let context = JSContext()!
         context.evaluateScript("var window = { hydragram: { load: function (a) { window.received = a; } } };")
-        context.evaluateScript(HostCall.load(format: .excalidraw, content: nil))
+        context.evaluateScript(HostCall.load(format: .excalidraw, content: nil, layout: .affiancato))
         XCTAssertEqual(context.evaluateScript("window.received.format").toString(), "excalidraw")
         XCTAssertTrue(context.evaluateScript("window.received.content === null").toBool())
     }
@@ -42,5 +42,14 @@ final class HostCallTests: XCTestCase {
         XCTAssertNil(context.exception)
         XCTAssertEqual(context.evaluateScript("window.received.content").toString(), "graph TD\nA-->C </script>")
         XCTAssertEqual(context.evaluateScript("window.received.changedLines").toArray() as? [Int], [2, 3])
+    }
+
+    func testLoadDeliversTheLayout() {
+        let arg = loadArgument(of: HostCall.load(format: .mermaid, content: "graph TD", layout: .anteprima))
+        XCTAssertEqual(arg?["layout"] as? String, "anteprima")
+    }
+
+    func testSetLayoutDeliversTheLayoutToThePage() {
+        XCTAssertEqual(loadArgument(of: HostCall.setLayout(.sorgente))?["layout"] as? String, "sorgente")
     }
 }

@@ -7,3 +7,5 @@ body { display: flex; }
 .anteprima > svg { flex: none; transform-origin: 0 0; }
 .anteprima[data-state="error"] > svg { opacity: .55; filter: grayscale(.6); }
 .riga-cambiata { background: rgba(255, 196, 0, 0.25); }
+body[data-layout="anteprima"] .sorgente, body[data-layout="sorgente"] .anteprima { display: none; }
+body[data-layout="anteprima"] .anteprima { border-left: 0; }

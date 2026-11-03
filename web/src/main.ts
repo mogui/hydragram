@@ -72,7 +72,8 @@ async function renderAnteprima(format: string, content: string) {
 }
 
 window.hydragram = {
-  load({ format, content }) {
+  load({ format, content, layout }) {
+    document.body.dataset.layout = layout;
     editor?.destroy();
     editor = undefined;
     document.body.replaceChildren();
@@ -122,5 +123,8 @@ window.hydragram = {
     editor.scrollDOM.scrollTop = scrollTop;
     clearTimeout(righeCambiateTimer);
     righeCambiateTimer = setTimeout(() => editor?.dispatch({ effects: setRigheCambiate.of([]) }), 3000);
+  },
+  setLayout(layout) {
+    document.body.dataset.layout = layout;
   },
 };
