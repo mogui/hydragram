@@ -1,10 +1,10 @@
 import Foundation
 
-/// A file opened as a Documento: its Formato and, for text files, its Sorgente.
+/// A file opened as a Documento: its Formato and its content.
 public struct OpenedDocument: Sendable {
     public let format: Format
-    /// `nil` when the file is not text (binary variants, invalid UTF-8): it is shown without a Sorgente and never rewritten.
-    public let sorgente: String?
+    /// The Sorgente of a Formato testuale, or the file's bytes in base64 for Excalidraw; `nil` for a text file that is not UTF-8.
+    public let content: String?
     /// The error banner of an unreadable file (e.g. a Word `.dot` template): read-only, never saved.
     public let openingError: String?
 
@@ -13,8 +13,8 @@ public struct OpenedDocument: Sendable {
             throw UnsupportedFormat(fileName: fileURL.lastPathComponent)
         }
         self.format = format
-        sorgente = String(data: data, encoding: .utf8)
-        openingError = sorgente == nil && format != .excalidraw
+        content = format.content(of: data)
+        openingError = content == nil
             ? "File illeggibile: non è un file di testo. Aperto in sola lettura, non verrà salvato." : nil
     }
 }

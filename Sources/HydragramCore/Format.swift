@@ -41,4 +41,15 @@ public enum Format: String, CaseIterable, Sendable {
         guard let match else { return nil }
         self = match.0
     }
+
+    /// The content of a file of this Formato as pushed to the Pagina Documento: the Sorgente (`nil` if not UTF-8),
+    /// or for Excalidraw the file's bytes in base64.
+    public func content(of data: Data) -> String? {
+        self == .excalidraw ? data.base64EncodedString() : String(data: data, encoding: .utf8)
+    }
+
+    /// The bytes written to the file for `content`.
+    public func data(of content: String) -> Data {
+        self == .excalidraw ? Data(base64Encoded: content) ?? Data() : Data(content.utf8)
+    }
 }

@@ -4,7 +4,7 @@ import HydragramCore
 @objc(HydragramDocument)
 final class Document: NSDocument {
     private(set) var format: Format = .mermaid
-    /// `nil` when the file is not text: the Documento has no Sorgente and saving writes back the original bytes.
+    /// `nil` for an unreadable file (a Formato testuale that is not UTF-8).
     private(set) var session: DocumentSession?
     private var originalData = Data()
     /// Set for an unreadable file: the error banner is shown and the file is never saved.
@@ -15,7 +15,7 @@ final class Document: NSDocument {
         self.init()
         fileType = "public.data"
         format = opened.format
-        session = opened.sorgente.map { DocumentSession(content: $0, clock: DispatchClock()) }
+        session = opened.content.map { DocumentSession(content: $0, format: opened.format, clock: DispatchClock()) }
     }
 
     override func defaultDraftName() -> String { "Senza titolo" }
@@ -34,11 +34,16 @@ final class Document: NSDocument {
         // Documents are read on the main thread (canConcurrentlyReadDocuments is false).
         MainActor.assumeIsolated {
             format = opened.format
-            session = opened.sorgente.map { DocumentSession(content: $0, clock: DispatchClock()) }
+            session = opened.content.map { DocumentSession(content: $0, format: opened.format, clock: DispatchClock()) }
             session?.watch(DirectoryWatcher(fileURL: url))
             originalData = data
             openingError = opened.openingError
         }
+    }
+
+    /// The page cannot open the file (an Excalidraw file without a valid scene): read-only, never saved.
+    func cannotOpen(_ error: String) {
+        openingError = error
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
@@ -49,10 +54,30 @@ final class Document: NSDocument {
 
     override func data(ofType typeName: String) throws -> Data {
         if MainActor.assumeIsolated({ openingError != nil }) { throw CocoaError(.fileWriteNoPermission) }
-        return MainActor.assumeIsolated { session.map { Data($0.content.utf8) } ?? originalData }
+        return MainActor.assumeIsolated { session.map { format.data(of: $0.content) } ?? originalData }
     }
 
     override func save(
+        to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
+        completionHandler: @escaping (Error?) -> Void
+    ) {
+        // The Excalidraw canvas produces the file's new bytes only on request.
+        if format == .excalidraw, openingError == nil, let controller = windowControllers.first as? DocumentWindowController {
+            controller.sceneContent { result in
+                switch result {
+                case .success(let content):
+                    self.session?.userEdited(content)
+                    self.saveContent(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
+                case .failure(let error):
+                    completionHandler(error)
+                }
+            }
+            return
+        }
+        saveContent(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
+    }
+
+    private func saveContent(
         to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
         completionHandler: @escaping (Error?) -> Void
     ) {

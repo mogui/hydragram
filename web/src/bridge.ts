@@ -6,7 +6,11 @@ export type PageMessage =
   /** A link clicked in the Anteprima testo: `web` for any non-file URL, `file` (a `file://` URL) for local links. */
   | { type: "openLink"; kind: "web" | "file"; url: string }
   /** Current Opzioni di render read from the Sorgente; `disabled` maps an option to the note shown instead of its control. */
-  | { type: "renderOptions"; values: Record<string, string | boolean>; disabled: Record<string, string> };
+  | { type: "renderOptions"; values: Record<string, string | boolean>; disabled: Record<string, string> }
+  /** The Excalidraw scene changed (not on selection, zoom or scroll). */
+  | { type: "sceneChanged" }
+  /** The file cannot be opened (an Excalidraw file without a valid scene). */
+  | { type: "openError"; message: string };
 
 /** Layout of a Documento in Formato testuale: solo Anteprima, Affiancato, solo Sorgente. */
 export type Layout = "anteprima" | "affiancato" | "sorgente";
@@ -14,6 +18,7 @@ export type Layout = "anteprima" | "affiancato" | "sorgente";
 /** Arguments of the host -> pagina `window.hydragram.load` call. */
 export interface LoadArgs {
   format: string;
+  /** The Sorgente; for Excalidraw the file's bytes in base64. */
   content: string | null;
   layout: Layout;
   /** `file://` URL of the Documento's folder, ending in `/`; `null` for a Documento without a file. */
@@ -46,6 +51,8 @@ declare global {
       setLayout(layout: Layout): void;
       setRenderOption(args: RenderOptionArgs): void;
       setAspetto(aspetto: Aspetto): void;
+      /** Excalidraw: the file's new bytes in base64, written by Cmd+S. */
+      save(): Promise<string>;
     };
   }
 }

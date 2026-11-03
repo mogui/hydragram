@@ -30,6 +30,9 @@ public enum HostCall {
         return "window.hydragram.reload(\(jsonLiteral(Args(content: content, changedLines: changedLines))));"
     }
 
+    /// Body for `callAsyncJavaScript`: resolves to the Excalidraw file's new bytes in base64, in the variant it was opened as.
+    public static let save = "return await window.hydragram.save();"
+
     /// JSON object literal safe to embed in a script: JSONEncoder escapes `/`, and U+2028/U+2029 are escaped here.
     private static func jsonLiteral(_ value: some Encodable) -> String {
         let encoder = JSONEncoder()

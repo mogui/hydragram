@@ -52,7 +52,7 @@ test("editing the Sorgente reports the modified content and re-renders the Antep
 
 test("a Documento without Sorgente shows no Sorgente and reports a successful render", async ({ page }) => {
   await openWithStubHost(page);
-  await load(page, "excalidraw", null);
+  await load(page, "dot", null);
 
   await expect(sorgente(page)).toHaveCount(0);
   expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
@@ -145,7 +145,9 @@ const templates = {
 
 for (const [format, file] of Object.entries(templates)) {
   test(`the ${format} template of Cmd+N opens and renders without error`, async ({ page }) => {
-    const content = readFileSync(new URL(`../../Resources/templates/${file}`, import.meta.url), "utf8");
+    const bytes = readFileSync(new URL(`../../Resources/templates/${file}`, import.meta.url));
+    // The host passes the Sorgente, or for Excalidraw the file's bytes in base64.
+    const content = format === "excalidraw" ? bytes.toString("base64") : bytes.toString("utf8");
     await openWithStubHost(page);
     await load(page, format, content);
 

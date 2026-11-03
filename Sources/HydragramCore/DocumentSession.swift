@@ -40,12 +40,12 @@ public struct Reload: Equatable, Sendable {
     public let changedLines: [Int]
 }
 
-/// Sessione del Documento: drives saving and Ricarica of a Documento with a Sorgente.
+/// Sessione del Documento: drives saving and Ricarica of a Documento. The content is the Sorgente, or the file's bytes in base64 for Excalidraw.
 @MainActor
 public final class DocumentSession {
     public private(set) var content: String
-    /// Modifiche non salvate: the content differs from the last content known to be on disk.
-    public var isModified: Bool { content != diskContent }
+    /// Modifiche non salvate: the content differs from the last content known to be on disk, or the canvas was edited.
+    public var isModified: Bool { sceneEditedSinceDisk || content != diskContent }
     public private(set) var banner: Banner? {
         didSet { if banner != oldValue { onBannerChange?() } }
     }
@@ -56,12 +56,16 @@ public final class DocumentSession {
 
     /// The content of the file on disk; `nil` once the file is deleted.
     private var diskContent: String?
+    /// The Excalidraw canvas changed: its new bytes are only produced when saving.
+    private var sceneEditedSinceDisk = false
+    private let format: Format
     private var watcher: (any FileWatcher)?
     private let clock: any SessionClock
     private var pendingReload: (any SessionTimer)?
 
-    public init(content: String, clock: any SessionClock) {
+    public init(content: String, format: Format, clock: any SessionClock) {
         self.content = content
+        self.format = format
         diskContent = content
         self.clock = clock
     }
@@ -72,8 +76,8 @@ public final class DocumentSession {
         watcher.start { [weak self] event in
             switch event {
             case .changed(let data):
-                guard let content = String(data: data, encoding: .utf8) else { return }
-                self?.diskChanged(to: content)
+                guard let self, let content = format.content(of: data) else { return }
+                diskChanged(to: content)
             case .deleted:
                 self?.diskChanged(to: nil)
             case .moved(let url):
@@ -86,9 +90,15 @@ public final class DocumentSession {
         self.content = content
     }
 
+    /// The Excalidraw canvas was edited (a Modifica non salvata until saved).
+    public func sceneEdited() {
+        sceneEditedSinceDisk = true
+    }
+
     /// Salvataggio riuscito: what is in memory is now on disk; in a Conflitto saving is an implicit Mantieni le mie.
     public func saved() {
         diskContent = content
+        sceneEditedSinceDisk = false
         banner = nil
     }
 
@@ -101,7 +111,8 @@ public final class DocumentSession {
     public func reloadFromDisk() {
         guard let diskContent else { return }
         banner = nil
-        guard diskContent != content else { return }
+        guard isModified else { return }
+        sceneEditedSinceDisk = false
         let oldLines = content.components(separatedBy: "\n")
         let newLines = diskContent.components(separatedBy: "\n")
         let changedLines = newLines.difference(from: oldLines).insertions.map { change in

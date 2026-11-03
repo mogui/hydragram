@@ -38,3 +38,4 @@ body[data-aspetto="scuro"] { background: #282c34; color-scheme: dark; }
 body[data-aspetto="scuro"] .anteprima { border-left-color: #3b4048; }
 /* The Anteprima testo has no dark variant yet: it stays light in scuro too. */
 .anteprima-testo { background: #fff; color-scheme: light; }
+.canvas { flex: 1; min-width: 0; height: 100%; }

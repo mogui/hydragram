@@ -10,6 +10,7 @@ import { type Aspetto, postToHost } from "./bridge";
 import { d2Language } from "./d2-language";
 import { directives } from "./directives";
 import { dotLanguage } from "./dot-language";
+import type { Canvas } from "./excalidraw";
 import { renderMarkdown } from "./markdown";
 import { mermaidLanguage } from "./mermaid-language";
 import { plantumlLanguage } from "./plantuml-language";
@@ -55,6 +56,9 @@ const languages: Partial<Record<string, Extension>> = {
 
 
 let editor: EditorView | undefined;
+/** The Excalidraw canvas of a Documento Excalidraw. */
+let canvas: Canvas | undefined;
+let canvasToken = 0;
 let format = "";
 let aspetto: Aspetto = "chiaro";
 /** Light or dark theme of the Sorgente, swapped when the Aspetto changes. */
@@ -139,6 +143,9 @@ window.hydragram = {
     document.body.dataset.aspetto = aspetto;
     editor?.destroy();
     editor = undefined;
+    canvas?.destroy();
+    canvas = undefined;
+    const token = ++canvasToken;
     document.body.replaceChildren();
     anteprima.replaceChildren();
     anteprimaTesto.replaceChildren();
@@ -147,6 +154,31 @@ window.hydragram = {
     renderToken++;
     if (content === null) {
       postToHost({ type: "renderState", ok: true });
+      return;
+    }
+    if (format === "excalidraw") {
+      const container = document.createElement("div");
+      container.className = "canvas";
+      document.body.append(container);
+      import("./excalidraw")
+        .then(({ openCanvas }) =>
+          openCanvas(container, content, aspetto, {
+            onSceneChanged: () => postToHost({ type: "sceneChanged" }),
+            onGriglia: (griglia) => postToHost({ type: "renderOptions", values: { griglia }, disabled: {} }),
+          }),
+        )
+        .then(
+          (opened) => {
+            if (token !== canvasToken) return opened.destroy();
+            canvas = opened;
+            postToHost({ type: "renderState", ok: true });
+          },
+          () => {
+            if (token !== canvasToken) return;
+            container.remove();
+            postToHost({ type: "openError", message: "Nessuna scena Excalidraw valida nel file." });
+          },
+        );
       return;
     }
     const language = languages[format];
@@ -176,6 +208,7 @@ window.hydragram = {
     postRenderOptions(content);
   },
   reload({ content, changedLines }) {
+    if (canvas) return void canvas.reload(content);
     if (!editor) return;
     // Replace only the differing middle, so the cursor and the scroll position stay where they are.
     const old = editor.state.doc.toString();
@@ -198,12 +231,14 @@ window.hydragram = {
   setAspetto(nuovo) {
     aspetto = nuovo;
     document.body.dataset.aspetto = aspetto;
+    canvas?.setAspetto(aspetto);
     if (!editor) return;
     editor.dispatch({ effects: tema.reconfigure(temaSorgente(aspetto)) });
     renderAnteprima(format, editor.state.doc.toString());
   },
   // A normal edit: reported as contentChanged, undoable on its own, the written line highlighted.
   setRenderOption({ id, value }) {
+    if (canvas && id === "griglia") return canvas.setGriglia(value === true);
     if (!editor) return;
     const result = directives[format]?.set(editor.state.doc.toString(), id, value);
     if (!result) return;
@@ -213,5 +248,9 @@ window.hydragram = {
       annotations: isolateHistory.of("full"),
       userEvent: "input.renderOption",
     });
+  },
+  save() {
+    if (!canvas) return Promise.reject(new Error("Nessun canvas Excalidraw"));
+    return canvas.save();
   },
 };

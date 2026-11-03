@@ -7,6 +7,7 @@ private final class FakeWatcher: FileWatcher {
     private var onEvent: ((FileEvent) -> Void)?
     func start(onEvent: @escaping @MainActor (FileEvent) -> Void) { self.onEvent = onEvent }
     func fileChanged(_ content: String) { onEvent?(.changed(Data(content.utf8))) }
+    func fileChanged(bytes: Data) { onEvent?(.changed(bytes)) }
     func fileDeleted() { onEvent?(.deleted) }
     func fileMoved(to url: URL) { onEvent?(.moved(url)) }
 }
@@ -43,8 +44,8 @@ final class DocumentSessionTests: XCTestCase {
     private let clock = FakeClock()
     private var reloads: [Reload] = []
 
-    private func session(_ content: String) -> DocumentSession {
-        let session = DocumentSession(content: content, clock: clock)
+    private func session(_ content: String, format: Format = .mermaid) -> DocumentSession {
+        let session = DocumentSession(content: content, format: format, clock: clock)
         session.watch(watcher)
         session.onReload = { [unowned self] in reloads.append($0) }
         return session
@@ -257,5 +258,49 @@ final class DocumentSessionTests: XCTestCase {
         XCTAssertFalse(session.isModified)
         XCTAssertEqual(reloads.map(\.content), ["graph TD\nA-->B"])
         XCTAssertEqual(reloads.map(\.changedLines), [[2]])
+    }
+
+    // Excalidraw: the content is the file's bytes in base64, edits are reported by the canvas without content.
+
+    func testExcalidrawImageChangedOnDiskReloadsItsBytes() {
+        let session = session("iVBOR/8=", format: .excalidraw)
+
+        watcher.fileChanged(bytes: Data([0x89, 0x50, 0x4E, 0x47, 0x00]))
+        clock.advance(by: .milliseconds(150))
+
+        XCTAssertEqual(reloads.map(\.content), ["iVBORwA="])
+        XCTAssertFalse(session.isModified)
+    }
+
+    func testASceneEditIsAModificaNonSalvataUntilSaved() {
+        let session = session("e30=", format: .excalidraw)
+
+        session.sceneEdited()
+        XCTAssertTrue(session.isModified)
+
+        session.userEdited("eyJhIjoxfQ==")
+        session.saved()
+        XCTAssertFalse(session.isModified)
+    }
+
+    func testASceneEditMakesAChangeOnDiskAConflitto() {
+        let session = session("e30=", format: .excalidraw)
+        session.sceneEdited()
+
+        watcher.fileChanged("{\"a\":1}")
+        clock.advance(by: .milliseconds(150))
+
+        XCTAssertEqual(session.banner, .conflitto)
+        XCTAssertEqual(reloads, [])
+    }
+
+    func testRicaricaDaDiscoDiscardsASceneEditEvenWithTheSameBytes() {
+        let session = session("e30=", format: .excalidraw)
+        session.sceneEdited()
+
+        session.reloadFromDisk()
+
+        XCTAssertEqual(reloads.map(\.content), ["e30="])
+        XCTAssertFalse(session.isModified)
     }
 }

@@ -179,6 +179,20 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         hydragramDocument?.session?.reloadFromDisk()
     }
 
+    // MARK: Excalidraw
+
+    /// The bytes of the Excalidraw file in base64, in the variant it was opened as, produced by the canvas.
+    func sceneContent(_ completion: @escaping @MainActor (Result<String, any Error>) -> Void) {
+        webView.callAsyncJavaScript(HostCall.save, arguments: [:], in: nil, in: .page) { result in
+            MainActor.assumeIsolated {
+                completion(result.flatMap { value in
+                    guard let content = value as? String else { return .failure(CocoaError(.fileWriteUnknown)) }
+                    return .success(content)
+                })
+            }
+        }
+    }
+
     // MARK: Controllo aggiornamenti
 
     func showUpdate(_ update: Aggiornamento, onIgnore: @escaping () -> Void) {
@@ -334,6 +348,13 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             guard let document = hydragramDocument, let session = document.session else { return }
             session.userEdited(content)
             document.syncModificheNonSalvate()
+        case .sceneChanged:
+            guard let document = hydragramDocument else { return }
+            document.session?.sceneEdited()
+            document.syncModificheNonSalvate()
+        case .openError(let error):
+            hydragramDocument?.cannotOpen(error)
+            banner.showOpeningError(error)
         case .renderState(let state):
             status.show(state)
         case .renderOptions(let state):

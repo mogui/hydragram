@@ -61,3 +61,16 @@ extension BridgeTests {
         )
     }
 }
+
+extension BridgeTests {
+    func testCanvasReportsASceneEdit() {
+        XCTAssertEqual(PageMessage(body: ["type": "sceneChanged"]), .sceneChanged)
+    }
+
+    func testPageReportsAFileItCannotOpen() {
+        XCTAssertEqual(
+            PageMessage(body: ["type": "openError", "message": "Nessuna scena Excalidraw valida nel file."]),
+            .openError("Nessuna scena Excalidraw valida nel file.")
+        )
+    }
+}

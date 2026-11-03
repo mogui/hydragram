@@ -15,10 +15,13 @@ public enum RenderOptionValue: Hashable, Sendable, Encodable {
 /// Catalogo delle Opzioni di render of the Registro dei Formati. The Pagina Documento writes them in the Sorgente.
 public enum RenderOption: CaseIterable, Sendable {
     case mermaidDirezione, mermaidTema, mermaidAspettoAMano, mermaidMotoreDiLayout
+    /// Written in the `appState` of the Excalidraw file.
+    case excalidrawGriglia
 
     public var format: Format {
         switch self {
         case .mermaidDirezione, .mermaidTema, .mermaidAspettoAMano, .mermaidMotoreDiLayout: .mermaid
+        case .excalidrawGriglia: .excalidraw
         }
     }
 
@@ -29,6 +32,7 @@ public enum RenderOption: CaseIterable, Sendable {
         case .mermaidTema: "tema"
         case .mermaidAspettoAMano: "aspettoAMano"
         case .mermaidMotoreDiLayout: "motoreDiLayout"
+        case .excalidrawGriglia: "griglia"
         }
     }
 
@@ -38,6 +42,7 @@ public enum RenderOption: CaseIterable, Sendable {
         case .mermaidTema: "Tema"
         case .mermaidAspettoAMano: "Aspetto a mano"
         case .mermaidMotoreDiLayout: "Motore di layout"
+        case .excalidrawGriglia: "Griglia"
         }
     }
 
@@ -47,7 +52,7 @@ public enum RenderOption: CaseIterable, Sendable {
         case .mermaidTema:
             ["default", "base", "dark", "forest", "neutral", "neo", "neo-dark", "redux", "redux-dark", "redux-color", "redux-dark-color"]
                 .map(RenderOptionValue.text)
-        case .mermaidAspettoAMano: [.flag(true), .flag(false)]
+        case .mermaidAspettoAMano, .excalidrawGriglia: [.flag(true), .flag(false)]
         case .mermaidMotoreDiLayout: [.text("elk"), .text("dagre")]
         }
     }

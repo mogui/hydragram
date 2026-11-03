@@ -10,7 +10,7 @@ final class OpeningTests: XCTestCase {
     func testMermaidFileOpensAsMermaidWithItsSorgente() throws {
         let opened = try open("diagram.mmd")
         XCTAssertEqual(opened.format, .mermaid)
-        XCTAssertEqual(opened.sorgente, "graph TD\nA-->B")
+        XCTAssertEqual(opened.content, "graph TD\nA-->B")
     }
 
     func testMermaidExtensionIsCaseInsensitive() throws {
@@ -35,7 +35,7 @@ final class OpeningTests: XCTestCase {
     func testNonUTF8FileOpensWithoutSorgente() throws {
         let opened = try open("template.dot", Data([0xD0, 0xCF, 0x11, 0xE0, 0xFF, 0xFE]))
         XCTAssertEqual(opened.format, .dot)
-        XCTAssertNil(opened.sorgente)
+        XCTAssertNil(opened.content)
     }
 
     func testWordTemplateDotOpensUnreadableAndReadOnly() throws {
@@ -49,6 +49,11 @@ final class OpeningTests: XCTestCase {
 
     func testBinaryExcalidrawImageIsNotUnreadable() throws {
         XCTAssertNil(try open("scena.excalidraw.png", Data([0x89, 0x50, 0x4E, 0x47, 0xFF])).openingError)
+    }
+
+    func testExcalidrawFilesOpenWithTheirBytesInBase64() throws {
+        XCTAssertEqual(try open("scena.excalidraw.png", Data([0x89, 0x50, 0x4E, 0x47, 0xFF])).content, "iVBOR/8=")
+        XCTAssertEqual(try open("scena.excalidraw", Data("{}".utf8)).content, "e30=")
     }
 
     func testLinkedFileOfASupportedFormatOpensAsDocumento() {

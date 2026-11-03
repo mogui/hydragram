@@ -17,7 +17,12 @@ final class RenderOptionTests: XCTestCase {
 
     func testFormatiWithoutCatalogHaveNoOpzioniDiRender() {
         XCTAssertEqual(Format.markdown.renderOptions, [])
-        XCTAssertEqual(Format.excalidraw.renderOptions, [])
+    }
+
+    func testExcalidrawHasTheGrigliaFlag() {
+        XCTAssertEqual(Format.excalidraw.renderOptions.map(\.title), ["Griglia"])
+        XCTAssertEqual(RenderOption.excalidrawGriglia.id, "griglia")
+        XCTAssertEqual(RenderOption.excalidrawGriglia.values, [.flag(true), .flag(false)])
     }
 
     func testEveryValueOfEveryOptionIsAPaletteCommand() {

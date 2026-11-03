@@ -16,14 +16,14 @@ final class NewDocumentTests: XCTestCase {
     func testEveryOfferedTemplateReopensAsTheSameFormatoAndSorgente() throws {
         for format in templates.formats {
             let untitled = try templates.untitled(format)
-            let sorgente = try XCTUnwrap(untitled.sorgente, "\(format)")
+            let sorgente = try XCTUnwrap(untitled.content, "\(format)")
             XCTAssertFalse(sorgente.isEmpty, "\(format)")
             let reopened = try OpenedDocument(
                 fileURL: URL(fileURLWithPath: "/tmp/Senza titolo.\(format.primaryExtension)"),
-                data: Data(sorgente.utf8)
+                data: format.data(of: sorgente)
             )
             XCTAssertEqual(reopened.format, format)
-            XCTAssertEqual(reopened.sorgente, sorgente)
+            XCTAssertEqual(reopened.content, sorgente)
         }
     }
 }

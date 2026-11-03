@@ -20,6 +20,10 @@ public enum PageMessage: Equatable, Sendable {
     case renderState(RenderState)
     case openLink(LinkRequest)
     case renderOptions(RenderOptionsState)
+    /// The Excalidraw scene changed (not on selection, zoom or scroll).
+    case sceneChanged
+    /// The file cannot be opened (an Excalidraw file without a valid scene): shown in the error banner.
+    case openError(String)
 
     public init?(body: Any) {
         guard let dict = body as? [String: Any], let type = dict["type"] as? String else { return nil }
@@ -45,6 +49,11 @@ public enum PageMessage: Equatable, Sendable {
         case "renderOptions":
             guard let values = dict["values"] as? [String: Any], let disabled = dict["disabled"] as? [String: String] else { return nil }
             self = .renderOptions(RenderOptionsState(values: values.compactMapValues(RenderOptionValue.init(json:)), disabled: disabled))
+        case "sceneChanged":
+            self = .sceneChanged
+        case "openError":
+            guard let message = dict["message"] as? String else { return nil }
+            self = .openError(message)
         default:
             return nil
         }
