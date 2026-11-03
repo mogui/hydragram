@@ -13,14 +13,14 @@ final class HostCallTests: XCTestCase {
     }
 
     func testLoadDeliversFormatAndContentToThePage() {
-        let arg = loadArgument(of: HostCall.load(format: .mermaid, content: "graph TD\nA-->B", layout: .affiancato))
+        let arg = loadArgument(of: HostCall.load(format: .mermaid, content: "graph TD\nA-->B", layout: .affiancato, fileURL: nil))
         XCTAssertEqual(arg?["format"] as? String, "mermaid")
         XCTAssertEqual(arg?["content"] as? String, "graph TD\nA-->B")
     }
 
     func testLoadDeliversContentWithSpecialCharactersUnchanged() {
         let content = "a \"quoted\" 'single' \\ back\nnew\rline \u{2028} \u{2029} </script> ${x} `tick`"
-        let script = HostCall.load(format: .markdown, content: content, layout: .affiancato)
+        let script = HostCall.load(format: .markdown, content: content, layout: .affiancato, fileURL: nil)
         XCTAssertEqual(loadArgument(of: script)?["content"] as? String, content)
         XCTAssertFalse(script.contains("</script>"))
         XCTAssertFalse(script.contains("\u{2028}"))
@@ -30,7 +30,7 @@ final class HostCallTests: XCTestCase {
     func testLoadWithoutSorgenteDeliversNullContent() {
         let context = JSContext()!
         context.evaluateScript("var window = { hydragram: { load: function (a) { window.received = a; } } };")
-        context.evaluateScript(HostCall.load(format: .excalidraw, content: nil, layout: .affiancato))
+        context.evaluateScript(HostCall.load(format: .excalidraw, content: nil, layout: .affiancato, fileURL: nil))
         XCTAssertEqual(context.evaluateScript("window.received.format").toString(), "excalidraw")
         XCTAssertTrue(context.evaluateScript("window.received.content === null").toBool())
     }
@@ -45,11 +45,23 @@ final class HostCallTests: XCTestCase {
     }
 
     func testLoadDeliversTheLayout() {
-        let arg = loadArgument(of: HostCall.load(format: .mermaid, content: "graph TD", layout: .anteprima))
+        let arg = loadArgument(of: HostCall.load(format: .mermaid, content: "graph TD", layout: .anteprima, fileURL: nil))
         XCTAssertEqual(arg?["layout"] as? String, "anteprima")
     }
 
     func testSetLayoutDeliversTheLayoutToThePage() {
         XCTAssertEqual(loadArgument(of: HostCall.setLayout(.sorgente))?["layout"] as? String, "sorgente")
+    }
+
+    func testLoadDeliversTheDocumentFolderForRelativeLinksAndImages() {
+        let arg = loadArgument(of: HostCall.load(format: .markdown, content: "", layout: .affiancato, fileURL: URL(fileURLWithPath: "/tmp/my docs/note.md")))
+        XCTAssertEqual(arg?["folder"] as? String, "file:///tmp/my%20docs/")
+    }
+
+    func testLoadOfADocumentWithoutFileDeliversNoFolder() {
+        let context = JSContext()!
+        context.evaluateScript("var window = { hydragram: { load: function (a) { window.received = a; } } };")
+        context.evaluateScript(HostCall.load(format: .markdown, content: "", layout: .affiancato, fileURL: nil))
+        XCTAssertTrue(context.evaluateScript("window.received.folder === null").toBool())
     }
 }

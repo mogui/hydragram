@@ -2,9 +2,11 @@ import Foundation
 
 /// JavaScript the host evaluates in the Pagina Documento to drive it.
 public enum HostCall {
-    /// `content` is `nil` for a Documento without Sorgente (not text).
-    public static func load(format: Format, content: String?, layout: Layout) -> String {
-        "window.hydragram.load(\(jsonLiteral(["format": format.rawValue, "content": content, "layout": layout.rawValue])));"
+    /// `content` is `nil` for a Documento without Sorgente (not text); `fileURL` is `nil` for a Documento without a file.
+    /// The page gets the file's folder, on which relative links and images resolve.
+    public static func load(format: Format, content: String?, layout: Layout, fileURL: URL?) -> String {
+        let folder = fileURL?.deletingLastPathComponent().absoluteString
+        return "window.hydragram.load(\(jsonLiteral(["format": format.rawValue, "content": content, "layout": layout.rawValue, "folder": folder])));"
     }
 
     public static func setLayout(_ layout: Layout) -> String {

@@ -12,6 +12,7 @@ import { renderMarkdown } from "./markdown";
 import { mermaidLanguage } from "./mermaid-language";
 import { plantumlLanguage } from "./plantuml-language";
 import { renderers } from "./renderers";
+import { syncScroll } from "./scroll-sync";
 import { zoomPan } from "./zoom-pan";
 import "./style.css";
 
@@ -24,6 +25,23 @@ const vista = zoomPan(anteprima);
 const anteprimaTesto = document.createElement("div");
 anteprimaTesto.className = "anteprima-testo";
 anteprimaTesto.dataset.testid = "anteprima";
+
+let folder: string | null = null;
+
+// Links never navigate the page: the host opens them (anchors inside the Anteprima testo excepted).
+anteprimaTesto.addEventListener("click", (event) => {
+  const link = (event.target as Element).closest("a");
+  const href = link?.getAttribute("href");
+  if (!href || href.startsWith("#")) return;
+  event.preventDefault();
+  const url = URL.canParse(href) ? new URL(href) : folder ? new URL(href, folder) : undefined;
+  if (!url) return;
+  if (url.protocol !== "file:") return postToHost({ type: "openLink", kind: "web", url: url.href });
+  url.hash = "";
+  postToHost({ type: "openLink", kind: "file", url: url.href });
+});
+
+syncScroll(() => editor, anteprimaTesto, () => document.body.dataset.layout === "affiancato");
 
 const languages: Partial<Record<string, Extension>> = {
   mermaid: mermaidLanguage,
@@ -69,7 +87,7 @@ function markError(error: { line: number; message: string } | undefined) {
 async function renderAnteprima(format: string, content: string) {
   const token = ++renderToken;
   if (format === "markdown") {
-    anteprimaTesto.innerHTML = renderMarkdown(content);
+    renderMarkdown(anteprimaTesto, content, folder);
     postToHost({ type: "renderState", ok: true });
     return;
   }
@@ -94,7 +112,8 @@ async function renderAnteprima(format: string, content: string) {
 }
 
 window.hydragram = {
-  load({ format, content, layout }) {
+  load({ format, content, layout, folder: documentFolder }) {
+    folder = documentFolder;
     document.body.dataset.layout = layout;
     editor?.destroy();
     editor = undefined;

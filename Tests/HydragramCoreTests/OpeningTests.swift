@@ -37,4 +37,18 @@ final class OpeningTests: XCTestCase {
         XCTAssertEqual(opened.format, .dot)
         XCTAssertNil(opened.sorgente)
     }
+
+    func testLinkedFileOfASupportedFormatOpensAsDocumento() {
+        XCTAssertEqual(LinkDestination(fileURL: URL(fileURLWithPath: "/tmp/altro.MMD")), .documento)
+        XCTAssertEqual(LinkDestination(fileURL: URL(fileURLWithPath: "/tmp/scena.excalidraw.svg")), .documento)
+    }
+
+    func testLinkedExcalidrawLibraryGoesToTheLibreria() {
+        XCTAssertEqual(LinkDestination(fileURL: URL(fileURLWithPath: "/tmp/forme.excalidrawlib")), .libreria)
+    }
+
+    func testOtherLinkedFilesOpenWithTheDefaultApp() {
+        XCTAssertEqual(LinkDestination(fileURL: URL(fileURLWithPath: "/tmp/file.pdf")), .appPredefinita)
+        XCTAssertEqual(LinkDestination(fileURL: URL(fileURLWithPath: "/tmp/logo.svg")), .appPredefinita)
+    }
 }

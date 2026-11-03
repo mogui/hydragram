@@ -2,15 +2,25 @@ import Foundation
 import UniformTypeIdentifiers
 import WebKit
 
-/// Serves the bundled web dist (`Contents/Resources/web`) on `app://`.
+/// Serves the bundled web dist (`Contents/Resources/web`) on `app://pagina/`, and the images
+/// a Markdown Documento references on `app://file/<absolute path>` (image types only).
 final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "app"
     private let root = Bundle.main.resourceURL!.appendingPathComponent("web")
+    private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "svg"]
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         guard let url = task.request.url else { return }
-        let fileURL = root.appendingPathComponent(url.path).standardizedFileURL
-        guard fileURL.path.hasPrefix(root.standardizedFileURL.path), let data = try? Data(contentsOf: fileURL) else {
+        let fileURL: URL
+        let allowed: Bool
+        if url.host == "file" {
+            fileURL = URL(fileURLWithPath: url.path).standardizedFileURL
+            allowed = Self.imageExtensions.contains(fileURL.pathExtension.lowercased())
+        } else {
+            fileURL = root.appendingPathComponent(url.path).standardizedFileURL
+            allowed = fileURL.path.hasPrefix(root.standardizedFileURL.path)
+        }
+        guard allowed, let data = try? Data(contentsOf: fileURL) else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
