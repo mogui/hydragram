@@ -45,6 +45,13 @@ public enum HostCall {
         return "window.hydragram.reload(\(jsonLiteral(Args(content: content, changedLines: changedLines))));"
     }
 
+    /// Body for `callAsyncJavaScript`: resolves with `{data}` (byte esportati, base64) or `{error: {line, message}}`.
+    public static func export(_ tipo: TipoExport, _ impostazioni: ImpostazioniTipoExport, tema: Aspetto) -> String {
+        struct Args: Encodable { let tipo: String; let scala: Int; let sfondoTrasparente: Bool; let tema: String }
+        let args = Args(tipo: tipo.rawValue, scala: impostazioni.scala, sfondoTrasparente: impostazioni.sfondoTrasparente, tema: tema.rawValue)
+        return "return await window.hydragram.export(\(jsonLiteral(args)));"
+    }
+
     /// JSON object literal safe to embed in a script: JSONEncoder escapes `/`, and U+2028/U+2029 are escaped here.
     private static func jsonLiteral(_ value: some Encodable) -> String {
         let encoder = JSONEncoder()

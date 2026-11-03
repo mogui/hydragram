@@ -16,16 +16,20 @@ web/node_modules: web/package-lock.json
 build: web/node_modules
 	cd web && npm run build
 	swift build -c release --product Hydragram
+	swift build -c release --product infoplist
 	rm -rf build/Hydragram.app
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cp "$$(swift build -c release --show-bin-path)/Hydragram" $(APP)/Contents/MacOS/Hydragram
 	sed 's/$$(VERSION)/$(VERSION)/g' Resources/Info.plist > $(APP)/Contents/Info.plist
+	"$$(swift build -c release --show-bin-path)/infoplist" $(APP)/Contents/Info.plist
 	cp -R web/dist $(APP)/Contents/Resources/web
 	cp -R Resources/templates $(APP)/Contents/Resources/templates
 	codesign --force --sign - $(APP)
 
 test: setup build
 	swift test
+	plutil -extract CFBundleDocumentTypes xml1 -o - $(APP)/Contents/Info.plist | grep -q io.github.mogui.hydragram.mermaid
+	plutil -extract UTImportedTypeDeclarations xml1 -o - $(APP)/Contents/Info.plist | grep -q '<string>dot</string>'
 	cd web && npx playwright test
 
 # Developer ID signing, notarization and stapling. Needs SIGN_IDENTITY and a

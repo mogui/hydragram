@@ -7,6 +7,7 @@ let package = Package(
     targets: [
         .target(name: "HydragramCore"),
         .executableTarget(name: "Hydragram", dependencies: ["HydragramCore"]),
+        .executableTarget(name: "infoplist", dependencies: ["HydragramCore"]),
         .testTarget(name: "HydragramCoreTests", dependencies: ["HydragramCore"]),
     ]
 )

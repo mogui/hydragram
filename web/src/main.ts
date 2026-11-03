@@ -9,6 +9,7 @@ import { EditorView, basicSetup } from "codemirror";
 import { type Aspetto, postToHost } from "./bridge";
 import { d2Language } from "./d2-language";
 import { directives } from "./directives";
+import { exportImage } from "./export";
 import { dotLanguage } from "./dot-language";
 import { mappa } from "./mappa";
 import { renderMarkdown } from "./markdown";
@@ -230,6 +231,14 @@ window.hydragram = {
     if (format === "markdown") applySoloAnteprima();
     editor.dispatch({ effects: tema.reconfigure(temaSorgente(aspetto)) });
     renderAnteprima(format, editor.state.doc.toString());
+  },
+  // Renders the current Sorgente again, so zoom and pan of the Anteprima never matter.
+  async export(args) {
+    const renderer = renderers[format];
+    if (!editor || !renderer) return { error: { line: 1, message: "Nessuna Anteprima da esportare" } };
+    const result = await renderer(editor.state.doc.toString(), {}, args.tema);
+    if ("error" in result) return result;
+    return { data: await exportImage(result.svg, args) };
   },
   // A normal edit: reported as contentChanged, undoable on its own, the written line highlighted.
   setRenderOption({ id, value }) {

@@ -1,11 +1,13 @@
 import AppKit
+import UniformTypeIdentifiers
 import HydragramCore
 import WebKit
 
 /// Documento window hosting one WKWebView with the Pagina Documento served from `app://`.
 /// The title bar is the chrome: pill, Layout control, `⇪`, `⚙︎` and the Anteprima status dot.
-final class DocumentWindowController: NSWindowController, WKNavigationDelegate, WKScriptMessageHandler, NSToolbarDelegate, NSMenuItemValidation {
+final class DocumentWindowController: NSWindowController, WKNavigationDelegate, WKScriptMessageHandler, NSToolbarDelegate, NSMenuItemValidation, NSMenuDelegate {
     private static let memoria = MemoriaPerFile(store: UserDefaults.standard)
+    private static let impostazioniExport = ImpostazioniExport(store: UserDefaults.standard)
     /// Segment order of the Layout control, as in the prototype.
     private static let segments: [Layout] = [.sorgente, .affiancato, .anteprima]
 
@@ -13,9 +15,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private let pill = TitlePill()
     private let layoutControl = NSSegmentedControl()
     private let status = StatusDot()
+    private var renderState: RenderState?
+    private weak var exportItem: NSToolbarItem?
     private let renderOptionsDrawer: RenderOptionsDrawer
     private var renderOptions = RenderOptionsState()
     private let banner = BannerView()
+    private let updateBanner = UpdateBannerView()
     private var layout: Layout = .affiancato
     /// Kept in the Memoria per file; a Documento without a file keeps them while its window is open.
     private var soloAnteprima = SoloAnteprima()
@@ -48,11 +53,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         documento.distribution = .fill
         webView.setContentHuggingPriority(.defaultLow, for: .horizontal)
         renderOptionsDrawer.isHidden = true
-        let content = NSStackView(views: [banner, documento])
+        let content = NSStackView(views: [updateBanner, banner, documento])
         content.orientation = .vertical
         content.spacing = 0
         content.alignment = .width
         banner.isHidden = true
+        updateBanner.isHidden = true
         window.contentView = content
         window.tabbingMode = .automatic
         window.center()
@@ -82,6 +88,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         banner.onReload = { [weak self] in self?.reloadFromDisk(nil) }
         banner.onKeepMine = { [weak self] in self?.hydragramDocument?.session?.keepMine() }
         banner.onSave = { [weak self] in self?.hydragramDocument?.save(nil) }
+        if let error = document.openingError { banner.showOpeningError(error) }
         webView.load(URLRequest(url: URL(string: "\(AppSchemeHandler.scheme)://pagina/index.html")!))
     }
 
@@ -142,11 +149,17 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             item.view = layoutControl
             item.label = "Layout"
         case .export:
-            // Slot: Esporta arrives with #20.
-            item.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: "Esporta")
-            item.toolTip = "Esporta"
-            item.isEnabled = false
-            item.autovalidates = false
+            // The same export entries as the Palette comandi, built each time it opens.
+            let menuItem = NSMenuToolbarItem(itemIdentifier: identifier)
+            menuItem.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: "Esporta")
+            menuItem.showsIndicator = false
+            menuItem.menu = NSMenu()
+            menuItem.menu.delegate = self
+            menuItem.isEnabled = hydragramDocument.map { !$0.format.exports.isEmpty && $0.session != nil } ?? false
+            menuItem.autovalidates = false
+            exportItem = menuItem
+            updateExportToolTip()
+            return menuItem
         case .renderOptions:
             item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Opzioni di render")
             item.toolTip = "Opzioni di render (⌥⌘O)"
@@ -180,6 +193,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     /// Ricarica: discards Modifiche non salvate; Cmd+Z in the Sorgente brings them back.
     @objc func reloadFromDisk(_ sender: Any?) {
         hydragramDocument?.session?.reloadFromDisk()
+    }
+
+    // MARK: Controllo aggiornamenti
+
+    func showUpdate(_ update: Aggiornamento, onIgnore: @escaping () -> Void) {
+        updateBanner.show(update, onIgnore: onIgnore)
     }
 
     // MARK: Layout
@@ -225,6 +244,95 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         webView.evaluateJavaScript(HostCall.setRenderOption(option, value))
     }
 
+    // MARK: Export
+
+    private var exportCommands: [Command] {
+        Command.allCases.filter {
+            switch $0 {
+            case .esporta(let tipo): hydragramDocument?.format.exports.contains(tipo) == true
+            case .copiaAnteprima: hydragramDocument?.format.exports.isEmpty == false
+            default: false
+            }
+        }
+    }
+
+    /// "Correggi l'errore alla riga n" while the Anteprima has an error.
+    private var exportBlock: String? {
+        guard case .error(let line, _) = renderState else { return nil }
+        return "Correggi l'errore alla riga \(line)"
+    }
+
+    private func updateExportToolTip() {
+        exportItem?.toolTip = exportBlock ?? "Esporta"
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        if let exportBlock {
+            menu.addItem(withTitle: exportBlock, action: nil, keyEquivalent: "").isEnabled = false
+            menu.addItem(.separator())
+        }
+        for command in exportCommands {
+            let entry = MenuEntry.command(command)
+            let item = menu.addItem(withTitle: command.title, action: entry.action, keyEquivalent: entry.shortcut?.key ?? "")
+            if let shortcut = entry.shortcut { item.keyEquivalentModifierMask = shortcut.modifierFlags }
+            item.representedObject = command
+            item.target = self
+        }
+    }
+
+    /// Sent by the menus (the item carries the command) and by the Palette comandi (the sender is the command).
+    @objc func exportImage(_ sender: Any?) {
+        let command = sender as? Command ?? (sender as? NSMenuItem)?.representedObject as? Command
+        guard case .esporta(let tipo) = command, isAvailable(.esporta(tipo)), let window, let document = hydragramDocument else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [tipo == .png ? .png : .svg]
+        panel.nameFieldStringValue = tipo.nomeProposto(for: document.fileURL)
+        if let folder = document.fileURL?.deletingLastPathComponent() { panel.directoryURL = folder }
+        let accessory = ExportAccessory(tipo: tipo, impostazioni: Self.impostazioniExport[tipo], tema: Self.impostazioniExport.tema)
+        panel.accessoryView = accessory
+        // NSSavePanel asks before overwriting an existing file.
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = panel.url else { return }
+            Self.impostazioniExport[tipo] = accessory.impostazioni
+            Self.impostazioniExport.tema = accessory.tema
+            Task { @MainActor in
+                guard let self else { return }
+                do {
+                    try await self.exportedData(tipo, accessory.impostazioni, tema: accessory.tema).write(to: url, options: .atomic)
+                } catch {
+                    self.presentError(error)
+                }
+            }
+        }
+    }
+
+    /// PNG 2x plus SVG, in the tema of the last export.
+    @objc func copyAnteprima(_ sender: Any?) {
+        guard isAvailable(.copiaAnteprima) else { return }
+        let tema = Self.impostazioniExport.tema
+        Task { @MainActor in
+            do {
+                let png = try await exportedData(.png, ImpostazioniTipoExport(scala: 2, sfondoTrasparente: false), tema: tema)
+                let svg = try await exportedData(.svg, ImpostazioniTipoExport(scala: 1, sfondoTrasparente: false), tema: tema)
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                pasteboard.setData(png, forType: .png)
+                pasteboard.setData(svg, forType: NSPasteboard.PasteboardType(UTType.svg.identifier))
+            } catch {
+                presentError(error)
+            }
+        }
+    }
+
+    /// Byte esportati by the Pagina Documento, which renders the whole diagram again.
+    private func exportedData(_ tipo: TipoExport, _ impostazioni: ImpostazioniTipoExport, tema: Aspetto) async throws -> Data {
+        let result = try await webView.callAsyncJavaScript(HostCall.export(tipo, impostazioni, tema: tema), contentWorld: .page) as? [String: Any]
+        if let base64 = result?["data"] as? String, let data = Data(base64Encoded: base64) { return data }
+        let line = (result?["error"] as? [String: Any])?["line"] as? Int ?? 1
+        throw ExportError(message: "Correggi l'errore alla riga \(line)")
+    }
+
     // MARK: Palette comandi
 
     @objc func showPalette(_ sender: Any?) { openPalette(query: "") }
@@ -265,8 +373,11 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti: hydragramDocument?.fileURL != nil
         case .ricaricaDaDisco:
             hydragramDocument?.fileURL != nil && hydragramDocument?.session.map { $0.banner != .fileEliminato } == true
-        case .salva, .nuovoDocumento, .apri, .aspettoSistema, .aspettoChiaro, .aspettoScuro: true
+        case .salva: hydragramDocument?.openingError == nil
+        case .nuovoDocumento, .apri, .aspettoSistema, .aspettoChiaro, .aspettoScuro, .controlloAggiornamenti, .controllaAggiornamentiOra,
+            .impostaAppPredefinita: true
         case .opzioniDiRender: hasRenderOptions
+        case .esporta, .copiaAnteprima: hydragramDocument?.session != nil && exportCommands.contains(command) && exportBlock == nil
         case .renderOption(let option, _):
             hasRenderOptions && option.format == hydragramDocument?.format && renderOptions.disabled[option.id] == nil
         }
@@ -303,6 +414,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case #selector(showInFinder(_:)): return isAvailable(.mostraNelFinder)
         case #selector(copyFilePath(_:)): return isAvailable(.copiaPercorso)
         case #selector(removeFromFileRecenti(_:)): return isAvailable(.rimuoviDaiFileRecenti)
+        case #selector(exportImage(_:)), #selector(copyAnteprima(_:)):
+            guard let command = menuItem.representedObject as? Command else { return false }
+            return isAvailable(command)
         case #selector(toggleRenderOptions(_:)):
             menuItem.state = renderOptionsDrawer.isHidden ? .off : .on
             return isAvailable(.opzioniDiRender)
@@ -337,6 +451,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             document.syncModificheNonSalvate()
         case .renderState(let state):
             status.show(state)
+            renderState = state
+            updateExportToolTip()
         case .renderOptions(let state):
             renderOptions = state
             renderOptionsDrawer.show(state)
@@ -356,6 +472,49 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             break
         }
     }
+}
+
+private struct ExportError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+/// Save panel accessory: scale (PNG only), transparent background, tema.
+private final class ExportAccessory: NSStackView {
+    private static let scale = [1, 2, 3]
+    private let scalePopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let transparent = NSButton(checkboxWithTitle: "Sfondo trasparente", target: nil, action: nil)
+    private let temaPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let tipo: TipoExport
+
+    init(tipo: TipoExport, impostazioni: ImpostazioniTipoExport, tema: Aspetto) {
+        self.tipo = tipo
+        super.init(frame: .zero)
+        orientation = .horizontal
+        spacing = 16
+        edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
+        if tipo == .png {
+            scalePopUp.addItems(withTitles: Self.scale.map { "\($0)x" })
+            scalePopUp.selectItem(at: Self.scale.firstIndex(of: impostazioni.scala) ?? 1)
+            addArrangedSubview(NSTextField(labelWithString: "Scala:"))
+            addArrangedSubview(scalePopUp)
+        }
+        transparent.state = impostazioni.sfondoTrasparente ? .on : .off
+        addArrangedSubview(transparent)
+        temaPopUp.addItems(withTitles: ["Chiaro", "Scuro"])
+        temaPopUp.selectItem(at: tema == .scuro ? 1 : 0)
+        addArrangedSubview(NSTextField(labelWithString: "Tema:"))
+        addArrangedSubview(temaPopUp)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    var impostazioni: ImpostazioniTipoExport {
+        ImpostazioniTipoExport(scala: tipo == .png ? Self.scale[max(scalePopUp.indexOfSelectedItem, 0)] : 1, sfondoTrasparente: transparent.state == .on)
+    }
+
+    var tema: Aspetto { temaPopUp.indexOfSelectedItem == 1 ? .scuro : .chiaro }
 }
 
 private extension NSToolbarItem.Identifier {
@@ -435,7 +594,7 @@ private final class TitlePill: NSStackView {
     }
 }
 
-/// Banner under the title bar: Conflitto or File eliminato, with its actions.
+/// Banner under the title bar: Conflitto, File eliminato or errore di apertura, with its actions.
 private final class BannerView: NSStackView {
     private let message = NSTextField(labelWithString: "")
     private let reloadButton = NSButton(title: "Ricarica", target: nil, action: nil)
@@ -476,6 +635,13 @@ private final class BannerView: NSStackView {
         // Colours of the prototype: amber for the Conflitto, red for File eliminato.
         layer?.backgroundColor = (conflitto ? NSColor(srgbRed: 0.29, green: 0.23, blue: 0.11, alpha: 1) : NSColor(srgbRed: 0.29, green: 0.13, blue: 0.14, alpha: 1)).cgColor
         message.textColor = conflitto ? NSColor(srgbRed: 0.95, green: 0.85, blue: 0.64, alpha: 1) : NSColor(srgbRed: 0.96, green: 0.76, blue: 0.76, alpha: 1)
+    }
+
+    /// Errore di apertura: red, without actions.
+    func showOpeningError(_ text: String) {
+        show(.fileEliminato)
+        message.stringValue = text
+        saveButton.isHidden = true
     }
 
     @objc private func clicked(_ sender: NSButton) {
@@ -577,6 +743,66 @@ private final class RenderOptionsDrawer: NSVisualEffectView {
             entry.option.values[(sender as! NSPopUpButton).indexOfSelectedItem]
         }
         onChange?(entry.option, value)
+    }
+}
+
+/// Banner "Hydragram X.Y.Z disponibile": the app never runs brew, it copies the command.
+private final class UpdateBannerView: NSStackView {
+    private let message = NSTextField(labelWithString: "")
+    private let copyButton = NSButton(title: "Copia comando", target: nil, action: nil)
+    private let notesButton = NSButton(title: "Note di rilascio", target: nil, action: nil)
+    private let ignoreButton = NSButton(title: "Ignora questa versione", target: nil, action: nil)
+    private let closeButton = NSButton(title: "", target: nil, action: nil)
+    private var update: Aggiornamento?
+    private var onIgnore: (() -> Void)?
+
+    init() {
+        super.init(frame: .zero)
+        orientation = .horizontal
+        spacing = 10
+        edgeInsets = NSEdgeInsets(top: 7, left: 14, bottom: 7, right: 14)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor(srgbRed: 0.12, green: 0.2, blue: 0.32, alpha: 1).cgColor
+        message.font = .systemFont(ofSize: 12.5)
+        message.textColor = NSColor(srgbRed: 0.78, green: 0.87, blue: 0.98, alpha: 1)
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Chiudi")
+        closeButton.isBordered = false
+        for button in [copyButton, notesButton, ignoreButton] {
+            button.bezelStyle = .rounded
+            button.controlSize = .small
+        }
+        for button in [copyButton, notesButton, ignoreButton, closeButton] {
+            button.target = self
+            button.action = #selector(clicked(_:))
+        }
+        [message, spacer, copyButton, notesButton, ignoreButton, closeButton].forEach(addArrangedSubview)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ update: Aggiornamento, onIgnore: @escaping () -> Void) {
+        self.update = update
+        self.onIgnore = onIgnore
+        message.stringValue = "Hydragram \(update.version) disponibile"
+        isHidden = false
+    }
+
+    @objc private func clicked(_ sender: NSButton) {
+        switch sender {
+        case copyButton:
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString("brew upgrade --cask hydragram", forType: .string)
+        case notesButton:
+            if let url = update?.notesURL { NSWorkspace.shared.open(url) }
+        case ignoreButton:
+            onIgnore?()
+            isHidden = true
+        default:
+            isHidden = true
+        }
     }
 }
 
