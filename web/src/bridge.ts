@@ -10,7 +10,9 @@ export type PageMessage =
   /** The Excalidraw scene changed (not on selection, zoom or scroll). */
   | { type: "sceneChanged" }
   /** The file cannot be opened (an Excalidraw file without a valid scene). */
-  | { type: "openError"; message: string };
+  | { type: "openError"; message: string }
+  /** The user changed the Libreria in a Documento Excalidraw: the whole Libreria, as v2 library items. */
+  | { type: "libreriaChanged"; items: unknown[] };
 
 /** Layout of a Documento in Formato testuale: solo Anteprima, Affiancato, solo Sorgente. */
 export type Layout = "anteprima" | "affiancato" | "sorgente";
@@ -26,6 +28,8 @@ export interface LoadArgs {
   aspetto: Aspetto;
   /** Solo Anteprima settings of the file that differ from their default, by option id (Markdown `vista`, `temaMarkdown`). */
   soloAnteprima: Record<string, string>;
+  /** Excalidraw: the global Libreria, as v2 library items (`[]` for other Formati). */
+  libreria: unknown[];
 }
 
 /** Light or dark mode of the app, in which the Anteprima is drawn. */
@@ -68,6 +72,8 @@ declare global {
       export(args: ExportArgs): Promise<ExportResult>;
       /** Excalidraw: the file's new bytes in base64, written by Cmd+S. */
       save(): Promise<string>;
+      /** Excalidraw: the Libreria changed in another Documento. */
+      setLibreria(items: unknown[]): void;
     };
   }
 }

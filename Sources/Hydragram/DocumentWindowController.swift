@@ -79,6 +79,11 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             self?.hydragramDocument?.syncModificheNonSalvate()
         }
         NotificationCenter.default.addObserver(self, selector: #selector(aspettoChanged), name: .aspettoChanged, object: nil)
+        if document.format == .excalidraw {
+            DocumentController.libreria.observe(self) { [weak self] items in
+                self?.webView.evaluateJavaScript(HostCall.setLibreria(items))
+            }
+        }
         document.session?.onBannerChange = { [weak self] in self?.showBanner() }
         document.session?.onMoved = { [weak self] url in
             guard let self, let document = hydragramDocument else { return }
@@ -454,7 +459,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let document = hydragramDocument else { return }
-        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL, aspetto: NSApp.aspetto, soloAnteprima: soloAnteprima))
+        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL, aspetto: NSApp.aspetto, soloAnteprima: soloAnteprima,
+            libreria: document.format == .excalidraw ? DocumentController.libreria.items : []))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -467,6 +473,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             guard let document = hydragramDocument else { return }
             document.session?.sceneEdited()
             document.syncModificheNonSalvate()
+        case .libreriaChanged(let json):
+            guard let items = try? JSONSerialization.jsonObject(with: json) as? [Libreria.Item] else { return }
+            DocumentController.libreria.replace(with: items, from: self)
         case .openError(let error):
             hydragramDocument?.cannotOpen(error)
             banner.showOpeningError(error)
@@ -485,8 +494,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
                 NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
                     if let error { NSApp.presentError(error) }
                 }
-            // The Libreria import does not exist yet (#19): until then the library opens with its default app.
-            case .libreria, .appPredefinita:
+            case .libreria:
+                (NSDocumentController.shared as? DocumentController)?.importLibreria(url)
+            case .appPredefinita:
                 NSWorkspace.shared.open(url)
             }
         case nil:

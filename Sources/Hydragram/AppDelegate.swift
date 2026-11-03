@@ -224,7 +224,7 @@ extension Shortcut {
 }
 
 /// Transient message at the bottom left of the window (centre of the screen with no window), as in the prototype.
-private enum HUD {
+enum HUD {
     static func show(_ text: String, over window: NSWindow?) {
         let label = NSTextField(labelWithString: text)
         label.font = .systemFont(ofSize: 12)

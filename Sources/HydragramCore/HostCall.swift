@@ -4,7 +4,7 @@ import Foundation
 public enum HostCall {
     /// `content` is `nil` for a Documento without Sorgente (not text); `fileURL` is `nil` for a Documento without a file.
     /// The page gets the file's folder, on which relative links and images resolve.
-    public static func load(format: Format, content: String?, layout: Layout, fileURL: URL?, aspetto: Aspetto, soloAnteprima: SoloAnteprima = SoloAnteprima()) -> String {
+    public static func load(format: Format, content: String?, layout: Layout, fileURL: URL?, aspetto: Aspetto, soloAnteprima: SoloAnteprima = SoloAnteprima(), libreria: [[String: Any]] = []) -> String {
         struct Args: Encodable {
             let format: String, content: String?, layout: String, folder: String?, aspetto: String, soloAnteprima: SoloAnteprima
             enum CodingKeys: CodingKey { case format, content, layout, folder, aspetto, soloAnteprima }
@@ -21,7 +21,7 @@ public enum HostCall {
         }
         let folder = fileURL?.deletingLastPathComponent().absoluteString
         let args = Args(format: format.rawValue, content: content, layout: layout.rawValue, folder: folder, aspetto: aspetto.rawValue, soloAnteprima: soloAnteprima)
-        return "window.hydragram.load(\(jsonLiteral(args)));"
+        return "window.hydragram.load(Object.assign(\(jsonLiteral(args)), {libreria: \(jsonLiteral(json: libreria))}));"
     }
 
     public static func setLayout(_ layout: Layout) -> String {
@@ -45,6 +45,11 @@ public enum HostCall {
         return "window.hydragram.reload(\(jsonLiteral(Args(content: content, changedLines: changedLines))));"
     }
 
+    /// Replaces the Libreria shown by a Documento Excalidraw (changed elsewhere), as v2 library items.
+    public static func setLibreria(_ items: [[String: Any]]) -> String {
+        "window.hydragram.setLibreria(\(jsonLiteral(json: items)));"
+    }
+
     /// Body for `callAsyncJavaScript`: resolves to the Excalidraw file's new bytes in base64, in the variant it was opened as.
     public static let save = "return await window.hydragram.save();"
 
@@ -59,8 +64,16 @@ public enum HostCall {
     private static func jsonLiteral(_ value: some Encodable) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        let json = String(decoding: try! encoder.encode(value), as: UTF8.self)
-        return json
+        return safe(String(decoding: try! encoder.encode(value), as: UTF8.self))
+    }
+
+    /// Same as `jsonLiteral` for JSON objects from `JSONSerialization` (which also escapes `/`).
+    private static func jsonLiteral(json value: Any) -> String {
+        safe(String(decoding: try! JSONSerialization.data(withJSONObject: value), as: UTF8.self))
+    }
+
+    private static func safe(_ json: String) -> String {
+        json
             .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
             .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
     }

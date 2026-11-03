@@ -78,11 +78,12 @@ const sentToHost = (page: Page) => page.evaluate(() => (window as any).sentToHos
 const sceneChanges = async (page: Page) => (await sentToHost(page)).filter((m) => m.type === "sceneChanged").length;
 
 /** Loads an Excalidraw file as the host does: its bytes in base64. */
-async function load(page: Page, bytes: Buffer | string, aspetto = "chiaro") {
+async function load(page: Page, bytes: Buffer | string, aspetto = "chiaro", libreria: object[] = []) {
   const content = Buffer.from(bytes).toString("base64");
   await page.evaluate(
-    ([content, aspetto]) => (window as any).hydragram.load({ format: "excalidraw", content, layout: "affiancato", folder: null, aspetto }),
-    [content, aspetto] as const,
+    ({ content, aspetto, libreria }) =>
+      (window as any).hydragram.load({ format: "excalidraw", content, layout: "affiancato", folder: null, aspetto, soloAnteprima: {}, libreria }),
+    { content, aspetto, libreria },
   );
 }
 
@@ -235,4 +236,56 @@ test("a Ricarica replaces the scene keeping zoom, is not a modification, and Cmd
 
   await expect.poll(() => sceneChanges(page)).toBeGreaterThan(0);
   expect(ids(JSON.parse((await save(page)).toString("utf8")))).toEqual(["prima"]);
+});
+
+/** A v2 library item, as stored in the Libreria. */
+const elementoLibreria = (id: string, elementId: string) => ({ id, status: "unpublished", created: 1, elements: [rettangolo(elementId)] });
+
+const libreriaChanges = async (page: Page) => (await sentToHost(page)).filter((m) => m.type === "libreriaChanged");
+
+const elementiLibreria = (page: Page) => page.locator(".library-unit:not(.library-unit--skeleton) svg");
+
+const apriLibreria = (page: Page) => page.locator(".default-sidebar-trigger").click();
+
+test("the Libreria given by the host is shown in the Libreria panel", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, scena([rettangolo("rettangolo-1")]), "chiaro", [elementoLibreria("a", "forma-a"), elementoLibreria("b", "forma-b")]);
+  await loaded(page);
+
+  await apriLibreria(page);
+
+  await expect(elementiLibreria(page)).toHaveCount(2);
+});
+
+test("adding the selection to the Libreria sends the whole Libreria to the host, and is not a modification", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, scena([{ ...rettangolo("pieno"), backgroundColor: "#ff8800", fillStyle: "solid" }]), "chiaro", [elementoLibreria("a", "forma-a")]);
+  await loaded(page);
+  const canvas = page.locator(".excalidraw canvas.interactive");
+  await canvas.click({ position: { x: 600, y: 400 } });
+  await page.keyboard.press("Meta+a");
+
+  await canvas.click({ button: "right", position: { x: 60, y: 40 } });
+  await page.getByText("Aggiungi alla libreria").click();
+
+  await expect.poll(async () => (await libreriaChanges(page)).at(-1)?.items.length).toBe(2);
+  const items = (await libreriaChanges(page)).at(-1).items;
+  expect(items.flatMap((item: any) => item.elements.map((e: any) => e.id))).toEqual(expect.arrayContaining(["forma-a", "pieno"]));
+  expect(await sceneChanges(page)).toBe(0);
+});
+
+test("a Libreria changed in another Documento replaces the panel without being sent back", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, scena([rettangolo("rettangolo-1")]), "chiaro", [elementoLibreria("a", "forma-a")]);
+  await loaded(page);
+  await apriLibreria(page);
+  await expect(elementiLibreria(page)).toHaveCount(1);
+  const before = (await libreriaChanges(page)).length;
+
+  await page.evaluate((items) => (window as any).hydragram.setLibreria(items), [elementoLibreria("a", "forma-a"), elementoLibreria("c", "forma-c"), elementoLibreria("d", "forma-d")]);
+
+  await expect(elementiLibreria(page)).toHaveCount(3);
+  await page.waitForTimeout(300);
+  expect((await libreriaChanges(page)).length).toBe(before);
+  expect(await sceneChanges(page)).toBe(0);
 });
