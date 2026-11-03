@@ -784,3 +784,184 @@ test("a Mermaid Sorgente with the Opzioni di render written renders without erro
   await expect.poll(async () => ((await sentToHost(page)) as any[]).filter((m) => m.type === "renderState").at(-1)).toEqual({ type: "renderState", ok: true });
   await expect(anteprima(page).locator("svg")).toContainText("Beta");
 });
+
+// Export: the page renders the current Sorgente again and resolves with the bytes, base64-encoded.
+type ExportArgs = { tipo: "png" | "svg"; scala?: number; sfondoTrasparente?: boolean; tema?: "chiaro" | "scuro" };
+const exportImage = (page: Page, { tipo, scala = 1, sfondoTrasparente = false, tema = "chiaro" }: ExportArgs) =>
+  page.evaluate((args) => (window as any).hydragram.export(args), { tipo, scala, sfondoTrasparente, tema }) as Promise<
+    { data: string } | { error: { line: number; message: string } }
+  >;
+
+const exportedSvg = async (page: Page, args: Omit<ExportArgs, "tipo"> = {}) => {
+  const result = await exportImage(page, { tipo: "svg", ...args });
+  if (!("data" in result)) throw new Error(`export rifiutato: ${JSON.stringify(result)}`);
+  return Buffer.from(result.data, "base64").toString("utf8");
+};
+
+test("an SVG export is a standalone SVG document of the whole diagram", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n  Beta -> Gamma\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+
+  const svg = await exportedSvg(page);
+
+  const parsed = await page.evaluate((svg) => {
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const root = doc.documentElement;
+    return { name: root.localName, ns: root.namespaceURI, error: !!doc.querySelector("parsererror"), text: root.textContent };
+  }, svg);
+  expect(parsed).toMatchObject({ name: "svg", ns: "http://www.w3.org/2000/svg", error: false });
+  expect(parsed.text).toContain("Alfa");
+  expect(parsed.text).toContain("Gamma");
+});
+
+test("an export covers the whole diagram with a fixed margin, whatever the zoom and pan of the Anteprima", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta\nBeta-->Gamma");
+  const svg = anteprima(page).locator("svg");
+  await expect(svg).toContainText("Gamma");
+  const viewBox = await svg.evaluate((el) => {
+    const { width, height } = (el as SVGSVGElement).viewBox.baseVal;
+    return { width, height };
+  });
+  const before = await exportedSvg(page);
+
+  const box = (await svg.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Meta");
+  await page.mouse.wheel(0, -400);
+  await page.keyboard.up("Meta");
+  await page.mouse.down();
+  await page.mouse.move(box.x + 300, box.y + 200, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await svg.boundingBox())!.width).toBeGreaterThan(box.width * 1.2);
+  const after = await exportedSvg(page);
+
+  const size = (svg: string) =>
+    page.evaluate((svg) => {
+      const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement as unknown as SVGSVGElement;
+      return { width: root.getAttribute("width"), height: root.getAttribute("height"), style: root.getAttribute("style") ?? "" };
+    }, svg);
+  expect(await size(after)).toEqual(await size(before));
+  expect(await size(before)).toMatchObject({ width: String(viewBox.width + 32), height: String(viewBox.height + 32) });
+  expect((await size(after)).style).not.toContain("scale");
+});
+
+const exportedPng = async (page: Page, args: Omit<ExportArgs, "tipo"> = {}) => {
+  const result = await exportImage(page, { tipo: "png", ...args });
+  if (!("data" in result)) throw new Error(`export rifiutato: ${JSON.stringify(result)}`);
+  return result.data;
+};
+
+/** Decodes a base64 PNG in the page: its size and the RGBA of the pixel at (x, y). */
+const pngPixel = (page: Page, png: string, x = 0, y = 0) =>
+  page.evaluate(
+    async ([png, x, y]) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return { width: image.naturalWidth, height: image.naturalHeight, rgba: [...context.getImageData(x, y, 1, 1).data] };
+    },
+    [png, x, y] as const,
+  );
+
+test("a PNG export is a PNG of the whole diagram at the chosen scale", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+  const svg = await page.evaluate(async (svg) => {
+    const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+    return { width: Number(root.getAttribute("width")), height: Number(root.getAttribute("height")) };
+  }, await exportedSvg(page));
+
+  const uno = await exportedPng(page, { scala: 1 });
+  const tre = await exportedPng(page, { scala: 3 });
+
+  expect(Buffer.from(uno, "base64").subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  expect(await pngPixel(page, uno)).toMatchObject({ width: Math.round(svg.width), height: Math.round(svg.height) });
+  expect(await pngPixel(page, tre)).toMatchObject({ width: Math.round(svg.width * 3), height: Math.round(svg.height * 3) });
+});
+
+for (const [format, content] of [
+  ["dot", "digraph {\n  Alfa -> Beta\n}"],
+  ["mermaid", "graph TD\nAlfa-->Beta"],
+] as const) {
+  test(`a ${format} PNG export has the Anteprima background, or none with sfondo trasparente`, async ({ page }) => {
+    await openWithStubHost(page);
+    await load(page, format, content);
+    await expect(anteprima(page).locator("svg")).toContainText("Beta");
+
+    const opaco = await exportedPng(page, { sfondoTrasparente: false });
+    const trasparente = await exportedPng(page, { sfondoTrasparente: true });
+
+    // (0, 0) is in the margin, (18, 18) just inside the diagram's own area.
+    expect((await pngPixel(page, opaco, 0, 0)).rgba).toEqual([255, 255, 255, 255]);
+    expect((await pngPixel(page, opaco, 18, 18)).rgba).toEqual([255, 255, 255, 255]);
+    expect((await pngPixel(page, trasparente, 0, 0)).rgba[3]).toBe(0);
+    expect((await pngPixel(page, trasparente, 18, 18)).rgba[3]).toBe(0);
+  });
+}
+
+test("an export uses the chosen tema, whatever the Aspetto of the Anteprima", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlfa-->Beta", "affiancato", null, "scuro");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+
+  expect((await pngPixel(page, await exportedPng(page, { tema: "chiaro" }))).rgba).toEqual([255, 255, 255, 255]);
+  expect((await pngPixel(page, await exportedPng(page, { tema: "scuro" }))).rgba).toEqual([0x28, 0x2c, 0x34, 255]);
+  expect(await exportedSvg(page, { tema: "scuro" })).toContain("fill:#ccc");
+});
+
+test("a dark Graphviz DOT export has the dark colours written in the SVG, without a CSS filter", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+
+  const svg = await exportedSvg(page, { tema: "scuro" });
+  const png = await exportedPng(page, { tema: "scuro" });
+
+  expect(svg).not.toContain("filter");
+  // White inverted at 93% is rgb(18, 18, 18); black becomes rgb(237, 237, 237).
+  expect(svg).toContain('fill="#121212"');
+  expect(svg).toContain('stroke="#ededed"');
+  const { rgba } = await pngPixel(page, png, 0, 0);
+  expect(rgba).toEqual([18, 18, 18, 255]);
+});
+
+test("an export is rejected with the error line while the Anteprima has an error", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n  Beta -> Gamma\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+
+  await sorgente(page).getByText("Alfa -> Beta").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" [color=");
+  await expect(anteprima(page)).toHaveAttribute("data-state", "error");
+
+  expect(await exportImage(page, { tipo: "svg" })).toMatchObject({ error: { line: 2 } });
+  expect(await exportImage(page, { tipo: "png", scala: 2 })).toMatchObject({ error: { line: 2 } });
+});
+
+for (const [format, content] of [
+  ["plantuml", "@startuml\nAlfa -> Beta\n@enduml"],
+  ["d2", "Alfa -> Beta"],
+] as const) {
+  test(`a ${format} diagram exports as SVG and PNG`, async ({ page }) => {
+    await openWithStubHost(page);
+    await load(page, format, content);
+    await expect(anteprima(page).locator("> svg")).toContainText("Beta", { timeout: 15_000 });
+
+    const svg = await exportedSvg(page);
+    const png = await pngPixel(page, await exportedPng(page, { scala: 2 }));
+
+    const width = await page.evaluate((svg) => Number(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement.getAttribute("width")), svg);
+    expect(svg).toContain("Beta");
+    expect(png.width).toBe(Math.round(width * 2));
+    expect(png.rgba).toEqual([255, 255, 255, 255]);
+  });
+}

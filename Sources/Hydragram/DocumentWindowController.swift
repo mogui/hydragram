@@ -1,11 +1,13 @@
 import AppKit
+import UniformTypeIdentifiers
 import HydragramCore
 import WebKit
 
 /// Documento window hosting one WKWebView with the Pagina Documento served from `app://`.
 /// The title bar is the chrome: pill, Layout control, `⇪`, `⚙︎` and the Anteprima status dot.
-final class DocumentWindowController: NSWindowController, WKNavigationDelegate, WKScriptMessageHandler, NSToolbarDelegate, NSMenuItemValidation {
+final class DocumentWindowController: NSWindowController, WKNavigationDelegate, WKScriptMessageHandler, NSToolbarDelegate, NSMenuItemValidation, NSMenuDelegate {
     private static let memoria = MemoriaPerFile(store: UserDefaults.standard)
+    private static let impostazioniExport = ImpostazioniExport(store: UserDefaults.standard)
     /// Segment order of the Layout control, as in the prototype.
     private static let segments: [Layout] = [.sorgente, .affiancato, .anteprima]
 
@@ -13,6 +15,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private let pill = TitlePill()
     private let layoutControl = NSSegmentedControl()
     private let status = StatusDot()
+    private var renderState: RenderState?
+    private weak var exportItem: NSToolbarItem?
     private let renderOptionsDrawer: RenderOptionsDrawer
     private var renderOptions = RenderOptionsState()
     private let banner = BannerView()
@@ -139,11 +143,17 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             item.view = layoutControl
             item.label = "Layout"
         case .export:
-            // Slot: Esporta arrives with #20.
-            item.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: "Esporta")
-            item.toolTip = "Esporta"
-            item.isEnabled = false
-            item.autovalidates = false
+            // The same export entries as the Palette comandi, built each time it opens.
+            let menuItem = NSMenuToolbarItem(itemIdentifier: identifier)
+            menuItem.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: "Esporta")
+            menuItem.showsIndicator = false
+            menuItem.menu = NSMenu()
+            menuItem.menu.delegate = self
+            menuItem.isEnabled = hydragramDocument.map { !$0.format.exports.isEmpty && $0.session != nil } ?? false
+            menuItem.autovalidates = false
+            exportItem = menuItem
+            updateExportToolTip()
+            return menuItem
         case .renderOptions:
             item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Opzioni di render")
             item.toolTip = "Opzioni di render (⌥⌘O)"
@@ -222,6 +232,95 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         webView.evaluateJavaScript(HostCall.setRenderOption(option, value))
     }
 
+    // MARK: Export
+
+    private var exportCommands: [Command] {
+        Command.allCases.filter {
+            switch $0 {
+            case .esporta(let tipo): hydragramDocument?.format.exports.contains(tipo) == true
+            case .copiaAnteprima: hydragramDocument?.format.exports.isEmpty == false
+            default: false
+            }
+        }
+    }
+
+    /// "Correggi l'errore alla riga n" while the Anteprima has an error.
+    private var exportBlock: String? {
+        guard case .error(let line, _) = renderState else { return nil }
+        return "Correggi l'errore alla riga \(line)"
+    }
+
+    private func updateExportToolTip() {
+        exportItem?.toolTip = exportBlock ?? "Esporta"
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        if let exportBlock {
+            menu.addItem(withTitle: exportBlock, action: nil, keyEquivalent: "").isEnabled = false
+            menu.addItem(.separator())
+        }
+        for command in exportCommands {
+            let entry = MenuEntry.command(command)
+            let item = menu.addItem(withTitle: command.title, action: entry.action, keyEquivalent: entry.shortcut?.key ?? "")
+            if let shortcut = entry.shortcut { item.keyEquivalentModifierMask = shortcut.modifierFlags }
+            item.representedObject = command
+            item.target = self
+        }
+    }
+
+    /// Sent by the menus (the item carries the command) and by the Palette comandi (the sender is the command).
+    @objc func exportImage(_ sender: Any?) {
+        let command = sender as? Command ?? (sender as? NSMenuItem)?.representedObject as? Command
+        guard case .esporta(let tipo) = command, isAvailable(.esporta(tipo)), let window, let document = hydragramDocument else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [tipo == .png ? .png : .svg]
+        panel.nameFieldStringValue = tipo.nomeProposto(for: document.fileURL)
+        if let folder = document.fileURL?.deletingLastPathComponent() { panel.directoryURL = folder }
+        let accessory = ExportAccessory(tipo: tipo, impostazioni: Self.impostazioniExport[tipo], tema: Self.impostazioniExport.tema)
+        panel.accessoryView = accessory
+        // NSSavePanel asks before overwriting an existing file.
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = panel.url else { return }
+            Self.impostazioniExport[tipo] = accessory.impostazioni
+            Self.impostazioniExport.tema = accessory.tema
+            Task { @MainActor in
+                guard let self else { return }
+                do {
+                    try await self.exportedData(tipo, accessory.impostazioni, tema: accessory.tema).write(to: url, options: .atomic)
+                } catch {
+                    self.presentError(error)
+                }
+            }
+        }
+    }
+
+    /// PNG 2x plus SVG, in the tema of the last export.
+    @objc func copyAnteprima(_ sender: Any?) {
+        guard isAvailable(.copiaAnteprima) else { return }
+        let tema = Self.impostazioniExport.tema
+        Task { @MainActor in
+            do {
+                let png = try await exportedData(.png, ImpostazioniTipoExport(scala: 2, sfondoTrasparente: false), tema: tema)
+                let svg = try await exportedData(.svg, ImpostazioniTipoExport(scala: 1, sfondoTrasparente: false), tema: tema)
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                pasteboard.setData(png, forType: .png)
+                pasteboard.setData(svg, forType: NSPasteboard.PasteboardType(UTType.svg.identifier))
+            } catch {
+                presentError(error)
+            }
+        }
+    }
+
+    /// Byte esportati by the Pagina Documento, which renders the whole diagram again.
+    private func exportedData(_ tipo: TipoExport, _ impostazioni: ImpostazioniTipoExport, tema: Aspetto) async throws -> Data {
+        let result = try await webView.callAsyncJavaScript(HostCall.export(tipo, impostazioni, tema: tema), contentWorld: .page) as? [String: Any]
+        if let base64 = result?["data"] as? String, let data = Data(base64Encoded: base64) { return data }
+        let line = (result?["error"] as? [String: Any])?["line"] as? Int ?? 1
+        throw ExportError(message: "Correggi l'errore alla riga \(line)")
+    }
+
     // MARK: Palette comandi
 
     @objc func showPalette(_ sender: Any?) { openPalette(query: "") }
@@ -266,6 +365,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .nuovoDocumento, .apri, .aspettoSistema, .aspettoChiaro, .aspettoScuro, .controlloAggiornamenti, .controllaAggiornamentiOra,
             .impostaAppPredefinita: true
         case .opzioniDiRender: hasRenderOptions
+        case .esporta, .copiaAnteprima: hydragramDocument?.session != nil && exportCommands.contains(command) && exportBlock == nil
         case .renderOption(let option, _):
             hasRenderOptions && option.format == hydragramDocument?.format && renderOptions.disabled[option.id] == nil
         }
@@ -302,6 +402,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case #selector(showInFinder(_:)): return isAvailable(.mostraNelFinder)
         case #selector(copyFilePath(_:)): return isAvailable(.copiaPercorso)
         case #selector(removeFromFileRecenti(_:)): return isAvailable(.rimuoviDaiFileRecenti)
+        case #selector(exportImage(_:)), #selector(copyAnteprima(_:)):
+            guard let command = menuItem.representedObject as? Command else { return false }
+            return isAvailable(command)
         case #selector(toggleRenderOptions(_:)):
             menuItem.state = renderOptionsDrawer.isHidden ? .off : .on
             return isAvailable(.opzioniDiRender)
@@ -336,6 +439,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             document.syncModificheNonSalvate()
         case .renderState(let state):
             status.show(state)
+            renderState = state
+            updateExportToolTip()
         case .renderOptions(let state):
             renderOptions = state
             renderOptionsDrawer.show(state)
@@ -355,6 +460,49 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             break
         }
     }
+}
+
+private struct ExportError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+/// Save panel accessory: scale (PNG only), transparent background, tema.
+private final class ExportAccessory: NSStackView {
+    private static let scale = [1, 2, 3]
+    private let scalePopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let transparent = NSButton(checkboxWithTitle: "Sfondo trasparente", target: nil, action: nil)
+    private let temaPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let tipo: TipoExport
+
+    init(tipo: TipoExport, impostazioni: ImpostazioniTipoExport, tema: Aspetto) {
+        self.tipo = tipo
+        super.init(frame: .zero)
+        orientation = .horizontal
+        spacing = 16
+        edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
+        if tipo == .png {
+            scalePopUp.addItems(withTitles: Self.scale.map { "\($0)x" })
+            scalePopUp.selectItem(at: Self.scale.firstIndex(of: impostazioni.scala) ?? 1)
+            addArrangedSubview(NSTextField(labelWithString: "Scala:"))
+            addArrangedSubview(scalePopUp)
+        }
+        transparent.state = impostazioni.sfondoTrasparente ? .on : .off
+        addArrangedSubview(transparent)
+        temaPopUp.addItems(withTitles: ["Chiaro", "Scuro"])
+        temaPopUp.selectItem(at: tema == .scuro ? 1 : 0)
+        addArrangedSubview(NSTextField(labelWithString: "Tema:"))
+        addArrangedSubview(temaPopUp)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    var impostazioni: ImpostazioniTipoExport {
+        ImpostazioniTipoExport(scala: tipo == .png ? Self.scale[max(scalePopUp.indexOfSelectedItem, 0)] : 1, sfondoTrasparente: transparent.state == .on)
+    }
+
+    var tema: Aspetto { temaPopUp.indexOfSelectedItem == 1 ? .scuro : .chiaro }
 }
 
 private extension NSToolbarItem.Identifier {

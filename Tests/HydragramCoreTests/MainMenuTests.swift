@@ -23,6 +23,17 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(MenuEntry.command(.apri).shortcut, Shortcut("o"))
         XCTAssertEqual(MenuEntry.print.shortcut, Shortcut("p"))
         XCTAssertEqual(MenuEntry.command(.opzioniDiRender).shortcut, Shortcut("o", [.command, .option]))
+        XCTAssertEqual(MenuEntry.command(.copiaAnteprima).shortcut, Shortcut("c", [.command, .shift]))
+    }
+
+    func testTheExportCommandsAreInTheFileMenu() {
+        let file = MainMenu.sections.first { $0.title == "File" }!
+        for command in [Command.esporta(.png), .esporta(.svg), .copiaAnteprima] {
+            XCTAssertTrue(file.entries.contains(.command(command)), command.title)
+        }
+        XCTAssertEqual(Command.esporta(.png).title, "Esporta PNG...")
+        XCTAssertEqual(Command.esporta(.svg).title, "Esporta SVG...")
+        XCTAssertEqual(Command.copiaAnteprima.title, "Copia Anteprima")
     }
 
     func testTheOpzioniDiRenderAreASubmenuOfVista() {

@@ -28,6 +28,7 @@ public enum MainMenu {
         ]),
         MenuSection(title: "File", entries: [
             .command(.nuovoDocumento), .command(.apri), .close, .command(.salva), .command(.ricaricaDaDisco), .separator,
+            .command(.esporta(.png)), .command(.esporta(.svg)), .command(.copiaAnteprima), .separator,
             .command(.mostraNelFinder), .command(.copiaPercorso), .command(.rimuoviDaiFileRecenti), .separator,
             .print,
         ]),
@@ -93,6 +94,7 @@ extension MenuEntry {
         case .command(.nuovoDocumento): Shortcut("n")
         case .command(.apri): Shortcut("o")
         case .command(.opzioniDiRender): Shortcut("o", [.command, .option])
+        case .command(.copiaAnteprima): Shortcut("c", [.command, .shift])
         case .command: nil
         case .palette: Shortcut("k")
         case .paletteCommands: Shortcut("p", [.command, .shift])
