@@ -175,6 +175,8 @@ extension MenuEntry {
         case .command(.layoutSuccessivo): #selector(DocumentWindowController.showNextLayout(_:))
         case .command(.salva): #selector(NSDocument.save(_:))
         case .command(.ricaricaDaDisco): #selector(DocumentWindowController.reloadFromDisk(_:))
+        case .command(.esporta): #selector(DocumentWindowController.exportImage(_:))
+        case .command(.copiaAnteprima): #selector(DocumentWindowController.copyAnteprima(_:))
         case .command(.nuovoDocumento): #selector(NSDocumentController.newDocument(_:))
         case .command(.apri): #selector(NSDocumentController.openDocument(_:))
         case .command(.mostraNelFinder): #selector(DocumentWindowController.showInFinder(_:))

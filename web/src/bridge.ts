@@ -42,6 +42,18 @@ export interface RenderOptionArgs {
   value: string | boolean;
 }
 
+/** Arguments of the host -> pagina `window.hydragram.export` call. */
+export interface ExportArgs {
+  tipo: "png" | "svg";
+  /** PNG only: 1, 2 or 3. */
+  scala: number;
+  sfondoTrasparente: boolean;
+  tema: Aspetto;
+}
+
+/** Byte esportati, base64-encoded, or the render error that rejects the export. */
+export type ExportResult = { data: string } | { error: { line: number; message: string } };
+
 declare global {
   interface Window {
     webkit?: { messageHandlers: { hydragram: { postMessage(message: PageMessage): void } } };
@@ -51,6 +63,7 @@ declare global {
       setLayout(layout: Layout): void;
       setRenderOption(args: RenderOptionArgs): void;
       setAspetto(aspetto: Aspetto): void;
+      export(args: ExportArgs): Promise<ExportResult>;
       /** Excalidraw: the file's new bytes in base64, written by Cmd+S. */
       save(): Promise<string>;
     };

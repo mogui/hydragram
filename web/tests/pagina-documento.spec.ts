@@ -786,3 +786,428 @@ test("a Mermaid Sorgente with the Opzioni di render written renders without erro
   await expect.poll(async () => ((await sentToHost(page)) as any[]).filter((m) => m.type === "renderState").at(-1)).toEqual({ type: "renderState", ok: true });
   await expect(anteprima(page).locator("svg")).toContainText("Beta");
 });
+
+// Export: the page renders the current Sorgente again and resolves with the bytes, base64-encoded.
+type ExportArgs = { tipo: "png" | "svg"; scala?: number; sfondoTrasparente?: boolean; tema?: "chiaro" | "scuro" };
+const exportImage = (page: Page, { tipo, scala = 1, sfondoTrasparente = false, tema = "chiaro" }: ExportArgs) =>
+  page.evaluate((args) => (window as any).hydragram.export(args), { tipo, scala, sfondoTrasparente, tema }) as Promise<
+    { data: string } | { error: { line: number; message: string } }
+  >;
+
+const exportedSvg = async (page: Page, args: Omit<ExportArgs, "tipo"> = {}) => {
+  const result = await exportImage(page, { tipo: "svg", ...args });
+  if (!("data" in result)) throw new Error(`export rifiutato: ${JSON.stringify(result)}`);
+  return Buffer.from(result.data, "base64").toString("utf8");
+};
+
+test("an SVG export is a standalone SVG document of the whole diagram", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n  Beta -> Gamma\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+
+  const svg = await exportedSvg(page);
+
+  const parsed = await page.evaluate((svg) => {
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const root = doc.documentElement;
+    return { name: root.localName, ns: root.namespaceURI, error: !!doc.querySelector("parsererror"), text: root.textContent };
+  }, svg);
+  expect(parsed).toMatchObject({ name: "svg", ns: "http://www.w3.org/2000/svg", error: false });
+  expect(parsed.text).toContain("Alfa");
+  expect(parsed.text).toContain("Gamma");
+});
+
+test("an export covers the whole diagram with a fixed margin, whatever the zoom and pan of the Anteprima", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta\nBeta-->Gamma");
+  const svg = anteprima(page).locator("svg");
+  await expect(svg).toContainText("Gamma");
+  const viewBox = await svg.evaluate((el) => {
+    const { width, height } = (el as SVGSVGElement).viewBox.baseVal;
+    return { width, height };
+  });
+  const before = await exportedSvg(page);
+
+  const box = (await svg.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Meta");
+  await page.mouse.wheel(0, -400);
+  await page.keyboard.up("Meta");
+  await page.mouse.down();
+  await page.mouse.move(box.x + 300, box.y + 200, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await svg.boundingBox())!.width).toBeGreaterThan(box.width * 1.2);
+  const after = await exportedSvg(page);
+
+  const size = (svg: string) =>
+    page.evaluate((svg) => {
+      const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement as unknown as SVGSVGElement;
+      return { width: root.getAttribute("width"), height: root.getAttribute("height"), style: root.getAttribute("style") ?? "" };
+    }, svg);
+  expect(await size(after)).toEqual(await size(before));
+  expect(await size(before)).toMatchObject({ width: String(viewBox.width + 32), height: String(viewBox.height + 32) });
+  expect((await size(after)).style).not.toContain("scale");
+});
+
+const exportedPng = async (page: Page, args: Omit<ExportArgs, "tipo"> = {}) => {
+  const result = await exportImage(page, { tipo: "png", ...args });
+  if (!("data" in result)) throw new Error(`export rifiutato: ${JSON.stringify(result)}`);
+  return result.data;
+};
+
+/** Decodes a base64 PNG in the page: its size and the RGBA of the pixel at (x, y). */
+const pngPixel = (page: Page, png: string, x = 0, y = 0) =>
+  page.evaluate(
+    async ([png, x, y]) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return { width: image.naturalWidth, height: image.naturalHeight, rgba: [...context.getImageData(x, y, 1, 1).data] };
+    },
+    [png, x, y] as const,
+  );
+
+test("a PNG export is a PNG of the whole diagram at the chosen scale", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+  const svg = await page.evaluate(async (svg) => {
+    const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+    return { width: Number(root.getAttribute("width")), height: Number(root.getAttribute("height")) };
+  }, await exportedSvg(page));
+
+  const uno = await exportedPng(page, { scala: 1 });
+  const tre = await exportedPng(page, { scala: 3 });
+
+  expect(Buffer.from(uno, "base64").subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  expect(await pngPixel(page, uno)).toMatchObject({ width: Math.round(svg.width), height: Math.round(svg.height) });
+  expect(await pngPixel(page, tre)).toMatchObject({ width: Math.round(svg.width * 3), height: Math.round(svg.height * 3) });
+});
+
+for (const [format, content] of [
+  ["dot", "digraph {\n  Alfa -> Beta\n}"],
+  ["mermaid", "graph TD\nAlfa-->Beta"],
+] as const) {
+  test(`a ${format} PNG export has the Anteprima background, or none with sfondo trasparente`, async ({ page }) => {
+    await openWithStubHost(page);
+    await load(page, format, content);
+    await expect(anteprima(page).locator("svg")).toContainText("Beta");
+
+    const opaco = await exportedPng(page, { sfondoTrasparente: false });
+    const trasparente = await exportedPng(page, { sfondoTrasparente: true });
+
+    // (0, 0) is in the margin, (18, 18) just inside the diagram's own area.
+    expect((await pngPixel(page, opaco, 0, 0)).rgba).toEqual([255, 255, 255, 255]);
+    expect((await pngPixel(page, opaco, 18, 18)).rgba).toEqual([255, 255, 255, 255]);
+    expect((await pngPixel(page, trasparente, 0, 0)).rgba[3]).toBe(0);
+    expect((await pngPixel(page, trasparente, 18, 18)).rgba[3]).toBe(0);
+  });
+}
+
+test("an export uses the chosen tema, whatever the Aspetto of the Anteprima", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlfa-->Beta", "affiancato", null, "scuro");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+
+  expect((await pngPixel(page, await exportedPng(page, { tema: "chiaro" }))).rgba).toEqual([255, 255, 255, 255]);
+  expect((await pngPixel(page, await exportedPng(page, { tema: "scuro" }))).rgba).toEqual([0x28, 0x2c, 0x34, 255]);
+  expect(await exportedSvg(page, { tema: "scuro" })).toContain("fill:#ccc");
+});
+
+test("a dark Graphviz DOT export has the dark colours written in the SVG, without a CSS filter", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+
+  const svg = await exportedSvg(page, { tema: "scuro" });
+  const png = await exportedPng(page, { tema: "scuro" });
+
+  expect(svg).not.toContain("filter");
+  // White inverted at 93% is rgb(18, 18, 18); black becomes rgb(237, 237, 237).
+  expect(svg).toContain('fill="#121212"');
+  expect(svg).toContain('stroke="#ededed"');
+  const { rgba } = await pngPixel(page, png, 0, 0);
+  expect(rgba).toEqual([18, 18, 18, 255]);
+});
+
+test("an export is rejected with the error line while the Anteprima has an error", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta\n  Beta -> Gamma\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+
+  await sorgente(page).getByText("Alfa -> Beta").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" [color=");
+  await expect(anteprima(page)).toHaveAttribute("data-state", "error");
+
+  expect(await exportImage(page, { tipo: "svg" })).toMatchObject({ error: { line: 2 } });
+  expect(await exportImage(page, { tipo: "png", scala: 2 })).toMatchObject({ error: { line: 2 } });
+});
+
+for (const [format, content] of [
+  ["plantuml", "@startuml\nAlfa -> Beta\n@enduml"],
+  ["d2", "Alfa -> Beta"],
+] as const) {
+  test(`a ${format} diagram exports as SVG and PNG`, async ({ page }) => {
+    await openWithStubHost(page);
+    await load(page, format, content);
+    await expect(anteprima(page).locator("> svg")).toContainText("Beta", { timeout: 15_000 });
+
+    const svg = await exportedSvg(page);
+    const png = await pngPixel(page, await exportedPng(page, { scala: 2 }));
+
+    const width = await page.evaluate((svg) => Number(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement.getAttribute("width")), svg);
+    expect(svg).toContain("Beta");
+    expect(png.width).toBe(Math.round(width * 2));
+    expect(png.rgba).toEqual([255, 255, 255, 255]);
+  });
+}
+test("a loaded PlantUML Documento reports its Opzioni di render, defaults included", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\nA -> B\n@enduml");
+
+  await expect.poll(() => lastRenderOptions(page)).toEqual({
+    type: "renderOptions",
+    values: { direzione: "top to bottom", tema: "_none_", aspettoAMano: false },
+    disabled: {},
+  });
+});
+
+test("setting the PlantUML direction inserts it after @startuml, changing it edits the line, and top to bottom stays written", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\nclass A\nA --> B\n@enduml");
+
+  await setRenderOption(page, "direzione", "left to right");
+  await expect.poll(() => lastContent(page)).toBe("@startuml\nleft to right direction\nclass A\nA --> B\n@enduml");
+  expect((await lastRenderOptions(page)).values.direzione).toBe("left to right");
+
+  await setRenderOption(page, "direzione", "top to bottom");
+  await expect.poll(() => lastContent(page)).toBe("@startuml\ntop to bottom direction\nclass A\nA --> B\n@enduml");
+});
+
+test("the PlantUML theme is read from the last !theme, changed there, and resetting it removes every !theme line", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\n!theme amiga\nA -> B\n!theme mars\n@enduml");
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { tema: "mars" } });
+
+  await setRenderOption(page, "tema", "sketchy");
+  await expect.poll(() => lastContent(page)).toBe("@startuml\n!theme amiga\nA -> B\n!theme sketchy\n@enduml");
+
+  await setRenderOption(page, "tema", "_none_");
+  await expect.poll(() => lastContent(page)).toBe("@startuml\nA -> B\n@enduml");
+});
+
+test("PlantUML aspetto a mano writes skinparam handwritten after @startuml and turning it off removes it", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\n!theme mars\nA -> B\n@enduml");
+
+  await setRenderOption(page, "aspettoAMano", true);
+  await expect.poll(() => lastContent(page)).toBe("@startuml\nskinparam handwritten true\n!theme mars\nA -> B\n@enduml");
+  expect((await lastRenderOptions(page)).values.aspettoAMano).toBe(true);
+
+  await setRenderOption(page, "aspettoAMano", false);
+  await expect.poll(() => lastContent(page)).toBe("@startuml\n!theme mars\nA -> B\n@enduml");
+});
+
+test("a PlantUML Sorgente with the Opzioni di render written renders without error", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "plantuml", "@startuml\nclass Alpha\nAlpha --> Beta\n@enduml");
+
+  for (const [id, value] of [["tema", "sketchy"], ["aspettoAMano", true], ["direzione", "left to right"]] as const) {
+    await setRenderOption(page, id, value);
+  }
+
+  await expect.poll(() => lastContent(page)).toBe(
+    "@startuml\nleft to right direction\nskinparam handwritten true\n!theme sketchy\nclass Alpha\nAlpha --> Beta\n@enduml",
+  );
+  await expect.poll(() => lastRenderState(page)).toEqual({ type: "renderState", ok: true });
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+});
+
+test("a loaded DOT Documento reports its Opzioni di render, defaults included", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  a -> b\n}");
+
+  await expect.poll(() => lastRenderOptions(page)).toEqual({
+    type: "renderOptions",
+    values: { direzione: "TB", motoreDiLayout: "dot" },
+    disabled: {},
+  });
+});
+
+test("setting the DOT rankdir inserts it after digraph {, with the statements' indentation, and changing it keeps the written style", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph G {\n    a -> b\n}");
+
+  await setRenderOption(page, "direzione", "LR");
+  await expect.poll(() => lastContent(page)).toBe("digraph G {\n    rankdir=LR\n    a -> b\n}");
+
+  await load(page, "dot", 'digraph G {\n  rankdir = "BT";\n  subgraph s { rankdir=LR }\n  a -> b\n}');
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { direzione: "BT" } });
+  await setRenderOption(page, "direzione", "RL");
+  await expect.poll(() => lastContent(page)).toBe('digraph G {\n  rankdir = "RL";\n  subgraph s { rankdir=LR }\n  a -> b\n}');
+  await setRenderOption(page, "direzione", "TB");
+  await expect.poll(() => lastContent(page)).toBe('digraph G {\n  rankdir = "TB";\n  subgraph s { rankdir=LR }\n  a -> b\n}');
+});
+
+test("the DOT layout is inserted at the top, and resetting it to dot removes the line", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  a -> b\n}");
+
+  await setRenderOption(page, "motoreDiLayout", "neato");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  layout=neato\n  a -> b\n}");
+  await setRenderOption(page, "motoreDiLayout", "circo");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  layout=circo\n  a -> b\n}");
+  await setRenderOption(page, "motoreDiLayout", "dot");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  a -> b\n}");
+});
+
+test("DOT attributes inside graph [ ] are changed there, and resetting the last one removes the empty graph []", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  graph [rankdir=LR, layout=fdp];\n  a -> b\n}");
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { direzione: "LR", motoreDiLayout: "fdp" } });
+
+  await setRenderOption(page, "direzione", "BT");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  graph [rankdir=BT, layout=fdp];\n  a -> b\n}");
+  await setRenderOption(page, "motoreDiLayout", "dot");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  graph [rankdir=BT];\n  a -> b\n}");
+
+  await load(page, "dot", "digraph {\n  graph [layout=twopi]\n  a -> b\n}");
+  await setRenderOption(page, "motoreDiLayout", "dot");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  a -> b\n}");
+});
+
+test("a DOT graph written on one line is split after { to insert the attribute", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph { a -> b }");
+
+  await setRenderOption(page, "direzione", "LR");
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  rankdir=LR\n  a -> b }");
+});
+
+test("a DOT Sorgente with the Opzioni di render written renders without error", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alpha -> Beta\n}");
+
+  await setRenderOption(page, "direzione", "LR");
+  await setRenderOption(page, "motoreDiLayout", "neato");
+
+  await expect.poll(() => lastContent(page)).toBe("digraph {\n  layout=neato\n  rankdir=LR\n  Alpha -> Beta\n}");
+  await expect.poll(() => lastRenderState(page)).toEqual({ type: "renderState", ok: true });
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+});
+
+test("a loaded D2 Documento reports its Opzioni di render, defaults included", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "a -> b");
+
+  await expect.poll(() => lastRenderOptions(page)).toEqual({
+    type: "renderOptions",
+    values: { direzione: "down", motoreDiLayout: "dagre", tema: "Neutral Default", aspettoAMano: false },
+    disabled: {},
+  });
+});
+
+test("setting the D2 direction inserts direction: at the top, changes it in place, and down stays written", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "x: {\n  direction: left\n  a -> b\n}");
+
+  await setRenderOption(page, "direzione", "right");
+  await expect.poll(() => lastContent(page)).toBe("direction: right\nx: {\n  direction: left\n  a -> b\n}");
+  await setRenderOption(page, "direzione", "down");
+  await expect.poll(() => lastContent(page)).toBe("direction: down\nx: {\n  direction: left\n  a -> b\n}");
+  expect((await lastRenderOptions(page)).values.direzione).toBe("down");
+});
+
+test("D2 aspetto a mano and motore di layout create vars.d2-config at the top, and resetting them removes the containers", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "a -> b");
+
+  await setRenderOption(page, "aspettoAMano", true);
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    sketch: true\n  }\n}\na -> b");
+  await setRenderOption(page, "motoreDiLayout", "elk");
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    layout-engine: elk\n    sketch: true\n  }\n}\na -> b");
+  await setRenderOption(page, "motoreDiLayout", "tala");
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    layout-engine: tala\n    sketch: true\n  }\n}\na -> b");
+  expect((await lastRenderOptions(page)).values).toMatchObject({ motoreDiLayout: "tala", aspettoAMano: true });
+
+  await setRenderOption(page, "aspettoAMano", false);
+  await setRenderOption(page, "motoreDiLayout", "dagre");
+  await expect.poll(() => lastContent(page)).toBe("a -> b");
+});
+
+test("a D2 d2-config goes into the existing vars and leaves the other vars alone", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "vars: {\n  colore: blu\n}\na -> b");
+
+  await setRenderOption(page, "aspettoAMano", true);
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    sketch: true\n  }\n  colore: blu\n}\na -> b");
+  await setRenderOption(page, "aspettoAMano", false);
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  colore: blu\n}\na -> b");
+});
+
+test("the D2 theme is chosen by name and written as theme-id, an id outside the catalog is shown as its number", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "a -> b");
+
+  await setRenderOption(page, "tema", "Grape Soda");
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    theme-id: 6\n  }\n}\na -> b");
+  expect((await lastRenderOptions(page)).values.tema).toBe("Grape Soda");
+  await setRenderOption(page, "tema", "Neutral Default");
+  await expect.poll(() => lastContent(page)).toBe("a -> b");
+
+  await load(page, "d2", "vars: {\n  d2-config: {\n    theme-id: 200\n  }\n}\na -> b");
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { tema: "200" } });
+  await setRenderOption(page, "tema", "C4");
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    theme-id: 303\n  }\n}\na -> b");
+});
+
+test("a D2 d2-config written on one line is read, and rewritten in block form with the same keys on the first change", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "vars: { d2-config: { sketch: true; theme-id: 4 } }\na -> b");
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { aspettoAMano: true, tema: "Cool Classics" } });
+
+  await setRenderOption(page, "motoreDiLayout", "elk");
+  await expect.poll(() => lastContent(page)).toBe(
+    "vars: {\n  d2-config: {\n    layout-engine: elk\n    sketch: true\n    theme-id: 4\n  }\n}\na -> b",
+  );
+
+  await load(page, "d2", "vars: {\n  d2-config: { layout-engine: elk }\n}\na -> b");
+  await setRenderOption(page, "aspettoAMano", true);
+  await expect.poll(() => lastContent(page)).toBe("vars: {\n  d2-config: {\n    sketch: true\n    layout-engine: elk\n  }\n}\na -> b");
+});
+
+test("a D2 Sorgente with the Opzioni di render written renders without error, tala included", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "d2", "Alpha -> Beta");
+
+  for (const [id, value] of [["tema", "Terminal"], ["aspettoAMano", true], ["motoreDiLayout", "tala"], ["direzione", "right"]] as const) {
+    await setRenderOption(page, id, value);
+  }
+
+  await expect.poll(() => lastContent(page)).toBe(
+    "direction: right\nvars: {\n  d2-config: {\n    layout-engine: tala\n    sketch: true\n    theme-id: 300\n  }\n}\nAlpha -> Beta",
+  );
+  await expect.poll(() => lastRenderState(page), { timeout: 30_000 }).toEqual({ type: "renderState", ok: true });
+  // The Terminal theme written in the Sorgente renders the labels in capitals.
+  await expect(anteprima(page).locator("> svg")).toContainText("BETA");
+});
+
+test("an export has the Opzioni di render of the Anteprima applied", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph {\n  Alfa -> Beta -> Gamma\n}");
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+  await page.evaluate(() => (window as any).hydragram.setRenderOption({ id: "direzione", value: "LR" }));
+  await expect.poll(() => sentToHost(page)).toContainEqual(expect.objectContaining({ type: "contentChanged" }));
+
+  const size = await page.evaluate((svg) => {
+    const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+    return { width: Number(root.getAttribute("width")), height: Number(root.getAttribute("height")) };
+  }, await exportedSvg(page));
+  expect(size.width).toBeGreaterThan(size.height * 2);
+});

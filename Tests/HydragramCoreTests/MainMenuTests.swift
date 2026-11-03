@@ -23,13 +23,28 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(MenuEntry.command(.apri).shortcut, Shortcut("o"))
         XCTAssertEqual(MenuEntry.print.shortcut, Shortcut("p"))
         XCTAssertEqual(MenuEntry.command(.opzioniDiRender).shortcut, Shortcut("o", [.command, .option]))
+        XCTAssertEqual(MenuEntry.command(.copiaAnteprima).shortcut, Shortcut("c", [.command, .shift]))
+    }
+
+    func testTheExportCommandsAreInTheFileMenu() {
+        let file = MainMenu.sections.first { $0.title == "File" }!
+        for command in [Command.esporta(.png), .esporta(.svg), .copiaAnteprima] {
+            XCTAssertTrue(file.entries.contains(.command(command)), command.title)
+        }
+        XCTAssertEqual(Command.esporta(.png).title, "Esporta PNG...")
+        XCTAssertEqual(Command.esporta(.svg).title, "Esporta SVG...")
+        XCTAssertEqual(Command.copiaAnteprima.title, "Copia Anteprima")
     }
 
     func testTheOpzioniDiRenderAreASubmenuOfVista() {
         let vista = MainMenu.sections.first { $0.title == "Vista" }!
         guard case .submenu("Opzioni di render", let items) = vista.entries.last else { return XCTFail("manca il sottomenu") }
         XCTAssertEqual(items.first, .command(.opzioniDiRender))
-        XCTAssertTrue(items.contains(.submenu("Tema", RenderOption.mermaidTema.values.map { .command(.renderOption(.mermaidTema, $0)) })))
+        guard case .submenu("Mermaid", let mermaid) = items.first(where: { if case .submenu("Mermaid", _) = $0 { true } else { false } })
+        else { return XCTFail("manca il sottomenu Mermaid") }
+        XCTAssertTrue(mermaid.contains(.submenu("Tema", RenderOption.mermaidTema.values.map { .command(.renderOption(.mermaidTema, $0)) })))
+        let formati = items.compactMap { if case .submenu(let title, _) = $0 { title } else { nil } }
+        XCTAssertEqual(formati, ["Excalidraw", "PlantUML", "Mermaid", "D2", "Graphviz DOT"])
     }
 
     func testSetAsDefaultAppIsInTheAppMenuWithoutShortcut() {
