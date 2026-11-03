@@ -654,3 +654,133 @@ test("changing Aspetto redraws the Anteprima without touching the Sorgente", asy
   await expect(sorgente(page)).toHaveText("digraph { alpha -> beta }");
   expect((await sentToHost(page)).filter((m: { type: string }) => m.type === "contentChanged")).toEqual([]);
 });
+
+const setRenderOption = (page: Page, id: string, value: string | boolean) =>
+  page.evaluate(([id, value]) => (window as any).hydragram.setRenderOption({ id, value }), [id, value] as const);
+
+const lastContent = async (page: Page) =>
+  ((await sentToHost(page)) as any[]).filter((m) => m.type === "contentChanged").at(-1)?.content;
+
+test("setting the Mermaid direction changes the flowchart header in place and reports the modified content", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "flowchart TD\n  A --> B");
+
+  await setRenderOption(page, "direzione", "LR");
+
+  await expect.poll(() => lastContent(page)).toBe("flowchart LR\n  A --> B");
+});
+
+const lastRenderOptions = async (page: Page) =>
+  ((await sentToHost(page)) as any[]).filter((m) => m.type === "renderOptions").at(-1);
+
+test("a loaded Mermaid Documento reports its Opzioni di render, defaults included", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "flowchart LR\n  A --> B");
+
+  await expect.poll(() => lastRenderOptions(page)).toEqual({
+    type: "renderOptions",
+    values: { direzione: "LR", tema: "default", aspettoAMano: false, motoreDiLayout: "elk" },
+    disabled: {},
+  });
+});
+
+test("the Mermaid direction is written even when the flowchart header has none, keeping the graph keyword", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph\n  A --> B");
+
+  await setRenderOption(page, "direzione", "TD");
+
+  await expect.poll(() => lastContent(page)).toBe("graph TD\n  A --> B");
+  expect((await lastRenderOptions(page)).values.direzione).toBe("TD");
+});
+
+test("the Mermaid direction cannot be set on a diagram that is not a flowchart", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "sequenceDiagram\n  A->>B: ciao");
+
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ disabled: { direzione: "Solo per i flowchart" } });
+  await setRenderOption(page, "direzione", "LR");
+  expect(await lastContent(page)).toBeUndefined();
+});
+
+test("setting a Mermaid theme creates the config: frontmatter at the top, changing it edits the line, resetting it removes line and container", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "flowchart TD\n  A --> B");
+
+  await setRenderOption(page, "tema", "forest");
+  await expect.poll(() => lastContent(page)).toBe("---\nconfig:\n  theme: forest\n---\nflowchart TD\n  A --> B");
+
+  await setRenderOption(page, "tema", "neo-dark");
+  await expect.poll(() => lastContent(page)).toBe("---\nconfig:\n  theme: neo-dark\n---\nflowchart TD\n  A --> B");
+  expect((await lastRenderOptions(page)).values.tema).toBe("neo-dark");
+
+  await setRenderOption(page, "tema", "default");
+  await expect.poll(() => lastContent(page)).toBe("flowchart TD\n  A --> B");
+});
+
+test("Mermaid aspetto a mano and motore di layout go into the existing config: and leave the rest of the frontmatter alone", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "---\ntitle: Ordini\nconfig:\n    theme: dark\n---\nflowchart TD\n  A --> B");
+
+  await setRenderOption(page, "aspettoAMano", true);
+  await expect.poll(() => lastContent(page)).toBe(
+    "---\ntitle: Ordini\nconfig:\n    look: handDrawn\n    theme: dark\n---\nflowchart TD\n  A --> B",
+  );
+  await setRenderOption(page, "motoreDiLayout", "dagre");
+  await expect.poll(() => lastContent(page)).toBe(
+    "---\ntitle: Ordini\nconfig:\n    layout: dagre\n    look: handDrawn\n    theme: dark\n---\nflowchart TD\n  A --> B",
+  );
+  expect((await lastRenderOptions(page)).values).toEqual({ direzione: "TD", tema: "dark", aspettoAMano: true, motoreDiLayout: "dagre" });
+
+  await setRenderOption(page, "aspettoAMano", false);
+  await setRenderOption(page, "motoreDiLayout", "elk");
+  await setRenderOption(page, "tema", "default");
+  await expect.poll(() => lastContent(page)).toBe("---\ntitle: Ordini\n---\nflowchart TD\n  A --> B");
+});
+
+test("a Mermaid option already in %%{init}%% is shown and changed in place there, and removed with the directive when reset", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "---\nconfig:\n  theme: forest\n---\n%%{init: {'theme': 'dark', 'look': 'handDrawn'}}%%\nflowchart TD\n  A --> B");
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { tema: "dark", aspettoAMano: true } });
+
+  await setRenderOption(page, "tema", "neutral");
+  await expect.poll(() => lastContent(page)).toBe(
+    "---\nconfig:\n  theme: forest\n---\n%%{init: {'theme': 'neutral', 'look': 'handDrawn'}}%%\nflowchart TD\n  A --> B",
+  );
+  await setRenderOption(page, "tema", "default");
+  await setRenderOption(page, "aspettoAMano", false);
+  await expect.poll(() => lastContent(page)).toBe("---\nconfig:\n  theme: forest\n---\nflowchart TD\n  A --> B");
+});
+
+test("a Mermaid option in a %%{init}%% that cannot be parsed cannot be changed", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "%%{init: {theme: 'dark'}}%%\nflowchart TD\n  A --> B");
+
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ disabled: { tema: "impostato da %%{init}%%" } });
+  await setRenderOption(page, "tema", "forest");
+  expect(await lastContent(page)).toBeUndefined();
+});
+
+test("a change of Opzione di render highlights the written line and Cmd+Z undoes it", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "flowchart TD\n  A --> B");
+
+  await setRenderOption(page, "motoreDiLayout", "dagre");
+  await expect(righeCambiate(page)).toHaveText(["  layout: dagre"]);
+
+  await sorgente(page).click();
+  await page.keyboard.press("Meta+z");
+  await expect.poll(() => lastContent(page)).toBe("flowchart TD\n  A --> B");
+});
+
+test("a Mermaid Sorgente with the Opzioni di render written renders without error", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "flowchart TD\n  Alpha --> Beta");
+
+  for (const [id, value] of [["tema", "forest"], ["aspettoAMano", true], ["motoreDiLayout", "dagre"], ["direzione", "LR"]] as const) {
+    await setRenderOption(page, id, value);
+  }
+
+  await expect.poll(async () => ((await sentToHost(page)) as any[]).filter((m) => m.type === "renderState").at(-1)).toEqual({ type: "renderState", ok: true });
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+});

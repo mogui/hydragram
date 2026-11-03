@@ -18,6 +18,12 @@ public enum HostCall {
         "window.hydragram.setAspetto(\"\(aspetto.rawValue)\");"
     }
 
+    /// Writes an Opzione di render in the Sorgente, as a normal edit.
+    public static func setRenderOption(_ option: RenderOption, _ value: RenderOptionValue) -> String {
+        struct Args: Encodable { let id: String; let value: RenderOptionValue }
+        return "window.hydragram.setRenderOption(\(jsonLiteral(Args(id: option.id, value: value))));"
+    }
+
     /// Replaces the Sorgente for a Ricarica, highlighting the 1-based `changedLines`.
     public static func reload(content: String, changedLines: [Int]) -> String {
         struct Args: Encodable { let content: String; let changedLines: [Int] }
