@@ -6,3 +6,25 @@ body { display: flex; }
 .anteprima { display: flex; align-items: flex-start; justify-content: center; padding: 16px; box-sizing: border-box; border-left: 1px solid #ddd; overflow: hidden; cursor: grab; touch-action: none; }
 .anteprima > svg { flex: none; transform-origin: 0 0; }
 .anteprima[data-state="error"] > svg { opacity: .55; filter: grayscale(.6); }
+.anteprima-testo { flex: 1; min-width: 0; height: 100%; overflow: auto; box-sizing: border-box; padding: 16px 32px; border-left: 1px solid #ddd; font: 15px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; color: #1f1f1f; }
+.markdown-alert { margin: 0 0 16px; padding: 4px 16px; border-left: 4px solid #8c8c8c; }
+.markdown-alert-title { display: flex; align-items: center; gap: 8px; margin: 8px 0 !important; font-weight: 600; }
+.markdown-alert-title svg { fill: currentColor; }
+.markdown-alert-note { border-color: #0969da; } .markdown-alert-note .markdown-alert-title { color: #0969da; }
+.markdown-alert-tip { border-color: #1a7f37; } .markdown-alert-tip .markdown-alert-title { color: #1a7f37; }
+.markdown-alert-important { border-color: #8250df; } .markdown-alert-important .markdown-alert-title { color: #8250df; }
+.markdown-alert-warning { border-color: #9a6700; } .markdown-alert-warning .markdown-alert-title { color: #9a6700; }
+.markdown-alert-caution { border-color: #cf222e; } .markdown-alert-caution .markdown-alert-title { color: #cf222e; }
+.anteprima-testo > :first-child { margin-top: 0; }
+.anteprima-testo h1, .anteprima-testo h2 { padding-bottom: .3em; border-bottom: 1px solid #e5e5e5; }
+.anteprima-testo a { color: #0969da; }
+.anteprima-testo img { max-width: 100%; }
+.anteprima-testo code { font: 85% ui-monospace, SFMono-Regular, Menlo, monospace; padding: .2em .4em; border-radius: 4px; background: #f3f3f3; }
+.anteprima-testo pre { padding: 12px 16px; overflow: auto; border-radius: 6px; background: #f3f3f3; }
+.anteprima-testo pre code { padding: 0; background: none; font-size: 13px; }
+.anteprima-testo blockquote { margin: 0 0 16px; padding: 0 16px; color: #555; border-left: 4px solid #ddd; }
+.anteprima-testo table { border-collapse: collapse; }
+.anteprima-testo th, .anteprima-testo td { padding: 6px 13px; border: 1px solid #d0d0d0; }
+.anteprima-testo .task-list-item { list-style: none; }
+.anteprima-testo .task-list-item input { margin: 0 .3em 0 -1.4em; }
+.anteprima-testo .footnotes { font-size: 85%; color: #555; }
