@@ -2,6 +2,7 @@
 public enum Command: CaseIterable, Sendable {
     case layoutAnteprima, layoutAffiancato, layoutSorgente, layoutSuccessivo
     case salva, ricaricaDaDisco, nuovoDocumento, apri, mostraNelFinder, copiaPercorso, rimuoviDaiFileRecenti
+    case impostaAppPredefinita
 }
 
 extension Command {
@@ -19,6 +20,7 @@ extension Command {
         case .mostraNelFinder: "Mostra nel Finder"
         case .copiaPercorso: "Copia percorso del file"
         case .rimuoviDaiFileRecenti: "Rimuovi dai File recenti"
+        case .impostaAppPredefinita: "Imposta Hydragram come app predefinita..."
         }
     }
 }

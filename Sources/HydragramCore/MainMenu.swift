@@ -16,7 +16,7 @@ public struct MenuSection: Sendable {
 /// The minimal native menu: App, File, Modifica, Vista, Finestra.
 public enum MainMenu {
     public static let sections: [MenuSection] = [
-        MenuSection(title: "Hydragram", entries: [.quit]),
+        MenuSection(title: "Hydragram", entries: [.command(.impostaAppPredefinita), .separator, .quit]),
         MenuSection(title: "File", entries: [
             .command(.nuovoDocumento), .command(.apri), .close, .command(.salva), .command(.ricaricaDaDisco), .separator,
             .command(.mostraNelFinder), .command(.copiaPercorso), .command(.rimuoviDaiFileRecenti), .separator,

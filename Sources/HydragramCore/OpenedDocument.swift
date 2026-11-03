@@ -5,6 +5,8 @@ public struct OpenedDocument: Sendable {
     public let format: Format
     /// `nil` when the file is not text (binary variants, invalid UTF-8): it is shown without a Sorgente and never rewritten.
     public let sorgente: String?
+    /// The error banner of an unreadable file (e.g. a Word `.dot` template): read-only, never saved.
+    public let openingError: String?
 
     public init(fileURL: URL, data: Data) throws {
         guard let format = Format(fileName: fileURL.lastPathComponent) else {
@@ -12,6 +14,8 @@ public struct OpenedDocument: Sendable {
         }
         self.format = format
         sorgente = String(data: data, encoding: .utf8)
+        openingError = sorgente == nil && format != .excalidraw
+            ? "File illeggibile: non è un file di testo. Aperto in sola lettura, non verrà salvato." : nil
     }
 }
 

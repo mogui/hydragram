@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 import HydragramCore
 
 @MainActor
@@ -29,6 +30,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.windowsMenu = menu.items.last?.submenu
         return menu
     }
+
+    /// "Imposta Hydragram come app predefinita...": one checkbox per type; macOS asks for confirmation.
+    /// Never asked at launch.
+    @objc func setAsDefaultApp(_ sender: Any?) {
+        let app = Bundle.main.bundleURL
+        // The type the system actually uses for the extension (e.g. Word's for `.dot` when Word is installed).
+        let choices = Associazione.types.compactMap { type in
+            UTType(filenameExtension: type.extensions[0]).map { (type, $0) }
+        }
+        let checkboxes = choices.map { type, uti in
+            let checkbox = NSButton(checkboxWithTitle: "\(type.name) (\(type.extensions.map { ".\($0)" }.joined(separator: " ")))", target: nil, action: nil)
+            let isDefault = NSWorkspace.shared.urlForApplication(toOpen: uti)?.standardizedFileURL == app.standardizedFileURL
+            checkbox.state = isDefault ? .on : .off
+            checkbox.isEnabled = !isDefault
+            return checkbox
+        }
+        let stack = NSStackView(views: checkboxes)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.layoutSubtreeIfNeeded()
+        stack.frame.size = stack.fittingSize
+
+        let alert = NSAlert()
+        alert.messageText = "Imposta Hydragram come app predefinita"
+        alert.informativeText = "Scegli i tipi di file da aprire con Hydragram al doppio clic."
+        alert.accessoryView = stack
+        alert.addButton(withTitle: "Imposta")
+        alert.addButton(withTitle: "Annulla")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        let chosen = zip(choices, checkboxes).filter { $1.isEnabled && $1.state == .on }.map { $0.0.1 }
+        Task {
+            for uti in chosen {
+                do {
+                    try await NSWorkspace.shared.setDefaultApplication(at: app, toOpen: uti)
+                } catch let error as CocoaError where error.code == .userCancelled {
+                } catch {
+                    NSApp.presentError(error)
+                }
+            }
+        }
+    }
 }
 
 extension MenuEntry {
@@ -46,6 +89,7 @@ extension MenuEntry {
         case .command(.mostraNelFinder): #selector(DocumentWindowController.showInFinder(_:))
         case .command(.copiaPercorso): #selector(DocumentWindowController.copyFilePath(_:))
         case .command(.rimuoviDaiFileRecenti): #selector(DocumentWindowController.removeFromFileRecenti(_:))
+        case .command(.impostaAppPredefinita): #selector(AppDelegate.setAsDefaultApp(_:))
         case .palette: #selector(DocumentWindowController.showPalette(_:))
         case .paletteCommands: #selector(DocumentWindowController.showPaletteCommands(_:))
         case .quit: #selector(NSApplication.terminate(_:))

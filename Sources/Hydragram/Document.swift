@@ -7,6 +7,8 @@ final class Document: NSDocument {
     /// `nil` when the file is not text: the Documento has no Sorgente and saving writes back the original bytes.
     private(set) var session: DocumentSession?
     private var originalData = Data()
+    /// Set for an unreadable file: the error banner is shown and the file is never saved.
+    private(set) var openingError: String?
 
     /// A Documento without a file, started from a template.
     convenience init(untitled opened: OpenedDocument) {
@@ -35,11 +37,19 @@ final class Document: NSDocument {
             session = opened.sorgente.map { DocumentSession(content: $0, clock: DispatchClock()) }
             session?.watch(DirectoryWatcher(fileURL: url))
             originalData = data
+            openingError = opened.openingError
         }
     }
 
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        let saves = [#selector(save(_:)), #selector(saveAs(_:)), #selector(saveTo(_:)), #selector(duplicate(_:))]
+        if openingError != nil, let action = item.action, saves.contains(action) { return false }
+        return super.validateUserInterfaceItem(item)
+    }
+
     override func data(ofType typeName: String) throws -> Data {
-        MainActor.assumeIsolated { session.map { Data($0.content.utf8) } ?? originalData }
+        if MainActor.assumeIsolated({ openingError != nil }) { throw CocoaError(.fileWriteNoPermission) }
+        return MainActor.assumeIsolated { session.map { Data($0.content.utf8) } ?? originalData }
     }
 
     override func save(

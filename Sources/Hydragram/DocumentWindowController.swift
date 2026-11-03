@@ -62,6 +62,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         banner.onReload = { [weak self] in self?.reloadFromDisk(nil) }
         banner.onKeepMine = { [weak self] in self?.hydragramDocument?.session?.keepMine() }
         banner.onSave = { [weak self] in self?.hydragramDocument?.save(nil) }
+        if let error = document.openingError { banner.showOpeningError(error) }
         webView.load(URLRequest(url: URL(string: "\(AppSchemeHandler.scheme)://pagina/index.html")!))
     }
 
@@ -215,7 +216,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti: hydragramDocument?.fileURL != nil
         case .ricaricaDaDisco:
             hydragramDocument?.fileURL != nil && hydragramDocument?.session.map { $0.banner != .fileEliminato } == true
-        case .salva, .nuovoDocumento, .apri: true
+        case .salva: hydragramDocument?.openingError == nil
+        case .nuovoDocumento, .apri, .impostaAppPredefinita: true
         }
     }
 
@@ -361,7 +363,7 @@ private final class TitlePill: NSStackView {
     }
 }
 
-/// Banner under the title bar: Conflitto or File eliminato, with its actions.
+/// Banner under the title bar: Conflitto, File eliminato or errore di apertura, with its actions.
 private final class BannerView: NSStackView {
     private let message = NSTextField(labelWithString: "")
     private let reloadButton = NSButton(title: "Ricarica", target: nil, action: nil)
@@ -402,6 +404,13 @@ private final class BannerView: NSStackView {
         // Colours of the prototype: amber for the Conflitto, red for File eliminato.
         layer?.backgroundColor = (conflitto ? NSColor(srgbRed: 0.29, green: 0.23, blue: 0.11, alpha: 1) : NSColor(srgbRed: 0.29, green: 0.13, blue: 0.14, alpha: 1)).cgColor
         message.textColor = conflitto ? NSColor(srgbRed: 0.95, green: 0.85, blue: 0.64, alpha: 1) : NSColor(srgbRed: 0.96, green: 0.76, blue: 0.76, alpha: 1)
+    }
+
+    /// Errore di apertura: red, without actions.
+    func showOpeningError(_ text: String) {
+        show(.fileEliminato)
+        message.stringValue = text
+        saveButton.isHidden = true
     }
 
     @objc private func clicked(_ sender: NSButton) {
