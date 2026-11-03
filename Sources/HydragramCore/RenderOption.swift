@@ -15,29 +15,35 @@ public enum RenderOptionValue: Hashable, Sendable, Encodable {
 /// Catalogo delle Opzioni di render of the Registro dei Formati. The Pagina Documento writes them in the Sorgente.
 public enum RenderOption: CaseIterable, Sendable {
     case mermaidDirezione, mermaidTema, mermaidAspettoAMano, mermaidMotoreDiLayout
+    case plantumlDirezione, plantumlTema, plantumlAspettoAMano
+    case d2Direzione, d2MotoreDiLayout, d2Tema, d2AspettoAMano
+    case dotDirezione, dotMotoreDiLayout
 
     public var format: Format {
         switch self {
         case .mermaidDirezione, .mermaidTema, .mermaidAspettoAMano, .mermaidMotoreDiLayout: .mermaid
+        case .plantumlDirezione, .plantumlTema, .plantumlAspettoAMano: .plantuml
+        case .d2Direzione, .d2MotoreDiLayout, .d2Tema, .d2AspettoAMano: .d2
+        case .dotDirezione, .dotMotoreDiLayout: .dot
         }
     }
 
     /// The option id understood by the Pagina Documento.
     public var id: String {
         switch self {
-        case .mermaidDirezione: "direzione"
-        case .mermaidTema: "tema"
-        case .mermaidAspettoAMano: "aspettoAMano"
-        case .mermaidMotoreDiLayout: "motoreDiLayout"
+        case .mermaidDirezione, .plantumlDirezione, .d2Direzione, .dotDirezione: "direzione"
+        case .mermaidTema, .plantumlTema, .d2Tema: "tema"
+        case .mermaidAspettoAMano, .plantumlAspettoAMano, .d2AspettoAMano: "aspettoAMano"
+        case .mermaidMotoreDiLayout, .d2MotoreDiLayout, .dotMotoreDiLayout: "motoreDiLayout"
         }
     }
 
     public var title: String {
         switch self {
-        case .mermaidDirezione: "Direzione"
-        case .mermaidTema: "Tema"
-        case .mermaidAspettoAMano: "Aspetto a mano"
-        case .mermaidMotoreDiLayout: "Motore di layout"
+        case .mermaidDirezione, .plantumlDirezione, .d2Direzione, .dotDirezione: "Direzione"
+        case .mermaidTema, .plantumlTema, .d2Tema: "Tema"
+        case .mermaidAspettoAMano, .plantumlAspettoAMano, .d2AspettoAMano: "Aspetto a mano"
+        case .mermaidMotoreDiLayout, .d2MotoreDiLayout, .dotMotoreDiLayout: "Motore di layout"
         }
     }
 
@@ -47,8 +53,30 @@ public enum RenderOption: CaseIterable, Sendable {
         case .mermaidTema:
             ["default", "base", "dark", "forest", "neutral", "neo", "neo-dark", "redux", "redux-dark", "redux-color", "redux-dark-color"]
                 .map(RenderOptionValue.text)
-        case .mermaidAspettoAMano: [.flag(true), .flag(false)]
+        case .mermaidAspettoAMano, .plantumlAspettoAMano, .d2AspettoAMano: [.flag(true), .flag(false)]
         case .mermaidMotoreDiLayout: [.text("elk"), .text("dagre")]
+        case .plantumlDirezione: [.text("top to bottom"), .text("left to right")]
+        // The themes bundled in @plantuml/core themes.js; `_none_` (no `!theme` line) is the default.
+        case .plantumlTema:
+            [
+                "_none_", "amiga", "aws-orange", "black-knight", "bluegray", "blueprint", "carbon-gray", "cerulean", "cerulean-outline",
+                "cloudscape-design", "crt-amber", "crt-green", "cyborg", "cyborg-outline", "hacker", "lightgray", "mars", "materia",
+                "materia-outline", "metal", "mimeograph", "minty", "mono", "plain", "reddress-darkblue", "reddress-darkgreen",
+                "reddress-darkorange", "reddress-darkred", "reddress-lightblue", "reddress-lightgreen", "reddress-lightorange",
+                "reddress-lightred", "sandstone", "silver", "sketchy", "sketchy-outline", "spacelab", "spacelab-white", "sunlust",
+                "superhero", "superhero-outline", "toy", "united", "vibrant",
+            ].map(RenderOptionValue.text)
+        case .d2Direzione: ["down", "right", "up", "left"].map(RenderOptionValue.text)
+        case .d2MotoreDiLayout: ["dagre", "elk", "tala"].map(RenderOptionValue.text)
+        // The light themes of D2 by name; the Pagina Documento writes their `theme-id`.
+        case .d2Tema:
+            [
+                "Neutral Default", "Neutral Grey", "Flagship Terrastruct", "Cool Classics", "Mixed Berry Blue", "Grape Soda", "Aubergine",
+                "Colorblind Clear", "Vanilla Nitro Cola", "Orange Creamsicle", "Shirley Temple", "Earth Tones", "Everglade Green",
+                "Buttered Toast", "Terminal", "Terminal Grayscale", "Origami", "C4",
+            ].map(RenderOptionValue.text)
+        case .dotDirezione: ["TB", "LR", "BT", "RL"].map(RenderOptionValue.text)
+        case .dotMotoreDiLayout: ["dot", "neato", "fdp", "sfdp", "circo", "twopi", "osage", "patchwork"].map(RenderOptionValue.text)
         }
     }
 }

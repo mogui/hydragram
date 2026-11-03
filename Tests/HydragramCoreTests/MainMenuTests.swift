@@ -40,7 +40,11 @@ final class MainMenuTests: XCTestCase {
         let vista = MainMenu.sections.first { $0.title == "Vista" }!
         guard case .submenu("Opzioni di render", let items) = vista.entries.last else { return XCTFail("manca il sottomenu") }
         XCTAssertEqual(items.first, .command(.opzioniDiRender))
-        XCTAssertTrue(items.contains(.submenu("Tema", RenderOption.mermaidTema.values.map { .command(.renderOption(.mermaidTema, $0)) })))
+        guard case .submenu("Mermaid", let mermaid) = items.first(where: { if case .submenu("Mermaid", _) = $0 { true } else { false } })
+        else { return XCTFail("manca il sottomenu Mermaid") }
+        XCTAssertTrue(mermaid.contains(.submenu("Tema", RenderOption.mermaidTema.values.map { .command(.renderOption(.mermaidTema, $0)) })))
+        let formati = items.compactMap { if case .submenu(let title, _) = $0 { title } else { nil } }
+        XCTAssertEqual(formati, ["PlantUML", "Mermaid", "D2", "Graphviz DOT"])
     }
 
     func testSetAsDefaultAppIsInTheAppMenuWithoutShortcut() {

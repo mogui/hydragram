@@ -39,8 +39,10 @@ public enum MainMenu {
             .separator,
             .command(.aspettoSistema), .command(.aspettoChiaro), .command(.aspettoScuro),
             .separator,
-            .submenu("Opzioni di render", [.command(.opzioniDiRender), .separator] + RenderOption.allCases.map { option in
-                .submenu(option.title, option.values.map { .command(.renderOption(option, $0)) })
+            .submenu("Opzioni di render", [.command(.opzioniDiRender), .separator] + Format.allCases.filter { !$0.renderOptions.isEmpty }.map { format in
+                .submenu(format.displayName, format.renderOptions.map { option in
+                    .submenu(option.title, option.values.map { .command(.renderOption(option, $0)) })
+                })
             }),
         ]),
         MenuSection(title: "Finestra", entries: [.minimize]),
