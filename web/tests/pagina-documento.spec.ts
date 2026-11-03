@@ -13,10 +13,10 @@ async function openWithStubHost(page: Page) {
 
 const sentToHost = (page: Page) => page.evaluate(() => (window as any).sentToHost);
 
-const load = (page: Page, format: string, content: string | null, layout = "affiancato", folder: string | null = null) =>
+const load = (page: Page, format: string, content: string | null, layout = "affiancato", folder: string | null = null, aspetto = "chiaro") =>
   page.evaluate(
-    ([format, content, layout, folder]) => (window as any).hydragram.load({ format, content, layout, folder }),
-    [format, content, layout, folder] as const,
+    ([format, content, layout, folder, aspetto]) => (window as any).hydragram.load({ format, content, layout, folder, aspetto }),
+    [format, content, layout, folder, aspetto] as const,
   );
 
 const setLayout = (page: Page, layout: string) =>
@@ -570,6 +570,89 @@ test("scrolling the Anteprima testo in Affiancato scrolls the Sorgente to the sa
       return Math.abs((await primoParagrafoVisibile(page, ".cm-scroller", ".cm-line")) - riga);
     })
     .toBeLessThanOrEqual(2);
+});
+
+// Aspetto
+
+const loadScuro = (page: Page, format: string, content: string) => load(page, format, content, "affiancato", null, "scuro");
+const setAspetto = (page: Page, aspetto: string) => page.evaluate((aspetto) => (window as any).hydragram.setAspetto(aspetto), aspetto);
+const svgRadice = (page: Page) => anteprima(page).locator("> svg");
+
+test("in scuro Mermaid renders with its dark theme", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadScuro(page, "mermaid", "graph TD\nAlpha-->Beta");
+
+  // Node fill of Mermaid's dark theme (mainBkg).
+  await expect(anteprima(page).locator(".node rect").first()).toHaveCSS("fill", "rgb(31, 32, 32)");
+});
+
+test("in scuro a Mermaid theme written in the Sorgente wins", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadScuro(page, "mermaid", "---\nconfig:\n  theme: forest\n---\ngraph TD\nAlpha-->Beta");
+
+  // Node fill of Mermaid's forest theme.
+  await expect(anteprima(page).locator(".node rect").first()).toHaveCSS("fill", "rgb(205, 228, 152)");
+});
+
+test("in scuro PlantUML renders with its dark skin", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadScuro(page, "plantuml", "@startuml\nAlice -> Bob\n@enduml");
+
+  await expect(svgRadice(page)).toContainText("Bob");
+  // Lifelines of PlantUML's dark skin are light grey (#181818 in the light one).
+  await expect(svgRadice(page).locator(".participant-lifeline line").first()).toHaveAttribute("stroke", "#E7E7E7");
+});
+
+test("in scuro a PlantUML !theme switches to its dark mode", async ({ page }) => {
+  await openWithStubHost(page);
+  const sorgente = "@startuml\n!theme cerulean\nAlice -> Bob\n@enduml";
+  await load(page, "plantuml", sorgente);
+  await expect(svgRadice(page)).toContainText("Bob");
+  const chiaro = await svgRadice(page).innerHTML();
+
+  await setAspetto(page, "scuro");
+
+  await expect.poll(() => svgRadice(page).innerHTML()).not.toBe(chiaro);
+});
+
+test("in scuro a PlantUML error still points at the line of the file", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadScuro(page, "plantuml", "@startuml\nAlice -> Bob\nthis is not plantuml\n@enduml");
+
+  await expect.poll(() => lastRenderState(page)).toMatchObject({ ok: false, line: 3 });
+});
+
+test("in scuro D2 renders with Dark Mauve, or with the dark-theme-id of the Sorgente", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadScuro(page, "d2", "alpha -> beta");
+  await expect(svgRadice(page)).toContainText("beta");
+  // Dark Mauve (theme 200) background.
+  expect(await svgRadice(page).innerHTML()).toContain(`fill="#1E1E2E"`);
+  expect(await svgRadice(page).innerHTML()).not.toContain("prefers-color-scheme");
+
+  await loadScuro(page, "d2", "vars: {\n  d2-config: {\n    dark-theme-id: 201\n  }\n}\nalpha -> gamma");
+  await expect(svgRadice(page)).toContainText("gamma");
+  // Dark Flagship Terrastruct (theme 201) background.
+  expect(await svgRadice(page).innerHTML()).toContain(`fill="#000410"`);
+});
+
+test("in scuro DOT is inverted by a CSS filter", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadScuro(page, "dot", "digraph { alpha -> beta }");
+
+  await expect(svgRadice(page)).toHaveCSS("filter", "invert(0.93) hue-rotate(180deg)");
+});
+
+test("changing Aspetto redraws the Anteprima without touching the Sorgente", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "dot", "digraph { alpha -> beta }");
+  await expect(svgRadice(page)).toHaveCSS("filter", "none");
+
+  await setAspetto(page, "scuro");
+
+  await expect(svgRadice(page)).toHaveCSS("filter", "invert(0.93) hue-rotate(180deg)");
+  await expect(sorgente(page)).toHaveText("digraph { alpha -> beta }");
+  expect((await sentToHost(page)).filter((m: { type: string }) => m.type === "contentChanged")).toEqual([]);
 });
 
 const setRenderOption = (page: Page, id: string, value: string | boolean) =>

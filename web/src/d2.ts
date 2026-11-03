@@ -31,11 +31,17 @@ function firstError(message: string) {
   }
 }
 
-export const renderD2: Renderer = async (sorgente) => {
+/** D2 theme 200: Dark Mauve, the dark theme when the Sorgente sets no `dark-theme-id`. */
+const darkMauve = 200;
+
+// One theme per Aspetto, never both: no `prefers-color-scheme` media query in the SVG.
+export const renderD2: Renderer = async (sorgente, _opzioni, aspetto) => {
   const d2 = await ready;
   try {
     const compiled = call(await d2.compile(JSON.stringify({ fs: { index: sorgente }, options: {} })));
-    const base64 = call(await d2.render(JSON.stringify({ diagram: compiled.diagram, options: { ...compiled.renderOptions, noXMLTag: true } })));
+    const { darkThemeID, ...renderOptions } = compiled.renderOptions;
+    if (aspetto === "scuro") renderOptions.themeID = darkThemeID ?? darkMauve;
+    const base64 = call(await d2.render(JSON.stringify({ diagram: compiled.diagram, options: { ...renderOptions, noXMLTag: true } })));
     return { svg: new TextDecoder().decode(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))) };
   } catch (error) {
     return { error: firstError(String((error as Error).message ?? error)) };

@@ -23,7 +23,9 @@ public struct MenuSection: Sendable {
 /// The minimal native menu: App, File, Modifica, Vista, Finestra.
 public enum MainMenu {
     public static let sections: [MenuSection] = [
-        MenuSection(title: "Hydragram", entries: [.quit]),
+        MenuSection(title: "Hydragram", entries: [
+            .command(.impostaAppPredefinita), .command(.controlloAggiornamenti), .command(.controllaAggiornamentiOra), .separator, .quit,
+        ]),
         MenuSection(title: "File", entries: [
             .command(.nuovoDocumento), .command(.apri), .close, .command(.salva), .command(.ricaricaDaDisco), .separator,
             .command(.mostraNelFinder), .command(.copiaPercorso), .command(.rimuoviDaiFileRecenti), .separator,
@@ -33,6 +35,8 @@ public enum MainMenu {
         MenuSection(title: "Vista", entries: [
             .palette, .paletteCommands, .separator,
             .command(.layoutAnteprima), .command(.layoutAffiancato), .command(.layoutSorgente), .command(.layoutSuccessivo),
+            .separator,
+            .command(.aspettoSistema), .command(.aspettoChiaro), .command(.aspettoScuro),
             .separator,
             .submenu("Opzioni di render", [.command(.opzioniDiRender), .separator] + Format.allCases.filter { !$0.renderOptions.isEmpty }.map { format in
                 .submenu(format.displayName, format.renderOptions.map { option in

@@ -16,6 +16,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private let renderOptionsDrawer: RenderOptionsDrawer
     private var renderOptions = RenderOptionsState()
     private let banner = BannerView()
+    private let updateBanner = UpdateBannerView()
     private var layout: Layout = .affiancato
     private var palette: PalettePanel?
     /// Excalidraw and Documenti without Sorgente have no Layout.
@@ -46,11 +47,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         documento.distribution = .fill
         webView.setContentHuggingPriority(.defaultLow, for: .horizontal)
         renderOptionsDrawer.isHidden = true
-        let content = NSStackView(views: [banner, documento])
+        let content = NSStackView(views: [updateBanner, banner, documento])
         content.orientation = .vertical
         content.spacing = 0
         content.alignment = .width
         banner.isHidden = true
+        updateBanner.isHidden = true
         window.contentView = content
         window.tabbingMode = .automatic
         window.center()
@@ -67,6 +69,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             self?.webView.evaluateJavaScript(HostCall.reload(content: reload.content, changedLines: reload.changedLines))
             self?.hydragramDocument?.syncModificheNonSalvate()
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(aspettoChanged), name: .aspettoChanged, object: nil)
         document.session?.onBannerChange = { [weak self] in self?.showBanner() }
         document.session?.onMoved = { [weak self] url in
             guard let self, let document = hydragramDocument else { return }
@@ -76,7 +79,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         banner.onReload = { [weak self] in self?.reloadFromDisk(nil) }
         banner.onKeepMine = { [weak self] in self?.hydragramDocument?.session?.keepMine() }
         banner.onSave = { [weak self] in self?.hydragramDocument?.save(nil) }
+        if let error = document.openingError { banner.showOpeningError(error) }
         webView.load(URLRequest(url: URL(string: "\(AppSchemeHandler.scheme)://pagina/index.html")!))
+    }
+
+    @objc private func aspettoChanged() {
+        webView.evaluateJavaScript(HostCall.setAspetto(NSApp.aspetto))
     }
 
     @available(*, unavailable)
@@ -171,6 +179,12 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         hydragramDocument?.session?.reloadFromDisk()
     }
 
+    // MARK: Controllo aggiornamenti
+
+    func showUpdate(_ update: Aggiornamento, onIgnore: @escaping () -> Void) {
+        updateBanner.show(update, onIgnore: onIgnore)
+    }
+
     // MARK: Layout
 
     private func apply(_ newLayout: Layout) {
@@ -248,7 +262,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti: hydragramDocument?.fileURL != nil
         case .ricaricaDaDisco:
             hydragramDocument?.fileURL != nil && hydragramDocument?.session.map { $0.banner != .fileEliminato } == true
-        case .salva, .nuovoDocumento, .apri: true
+        case .salva: hydragramDocument?.openingError == nil
+        case .nuovoDocumento, .apri, .aspettoSistema, .aspettoChiaro, .aspettoScuro, .controlloAggiornamenti, .controllaAggiornamentiOra,
+            .impostaAppPredefinita: true
         case .opzioniDiRender: hasRenderOptions
         case .renderOption(let option, _):
             hasRenderOptions && option.format == hydragramDocument?.format && renderOptions.disabled[option.id] == nil
@@ -309,7 +325,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let document = hydragramDocument else { return }
-        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL))
+        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL, aspetto: NSApp.aspetto))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -407,7 +423,7 @@ private final class TitlePill: NSStackView {
     }
 }
 
-/// Banner under the title bar: Conflitto or File eliminato, with its actions.
+/// Banner under the title bar: Conflitto, File eliminato or errore di apertura, with its actions.
 private final class BannerView: NSStackView {
     private let message = NSTextField(labelWithString: "")
     private let reloadButton = NSButton(title: "Ricarica", target: nil, action: nil)
@@ -448,6 +464,13 @@ private final class BannerView: NSStackView {
         // Colours of the prototype: amber for the Conflitto, red for File eliminato.
         layer?.backgroundColor = (conflitto ? NSColor(srgbRed: 0.29, green: 0.23, blue: 0.11, alpha: 1) : NSColor(srgbRed: 0.29, green: 0.13, blue: 0.14, alpha: 1)).cgColor
         message.textColor = conflitto ? NSColor(srgbRed: 0.95, green: 0.85, blue: 0.64, alpha: 1) : NSColor(srgbRed: 0.96, green: 0.76, blue: 0.76, alpha: 1)
+    }
+
+    /// Errore di apertura: red, without actions.
+    func showOpeningError(_ text: String) {
+        show(.fileEliminato)
+        message.stringValue = text
+        saveButton.isHidden = true
     }
 
     @objc private func clicked(_ sender: NSButton) {
@@ -549,6 +572,66 @@ private final class RenderOptionsDrawer: NSVisualEffectView {
             entry.option.values[(sender as! NSPopUpButton).indexOfSelectedItem]
         }
         onChange?(entry.option, value)
+    }
+}
+
+/// Banner "Hydragram X.Y.Z disponibile": the app never runs brew, it copies the command.
+private final class UpdateBannerView: NSStackView {
+    private let message = NSTextField(labelWithString: "")
+    private let copyButton = NSButton(title: "Copia comando", target: nil, action: nil)
+    private let notesButton = NSButton(title: "Note di rilascio", target: nil, action: nil)
+    private let ignoreButton = NSButton(title: "Ignora questa versione", target: nil, action: nil)
+    private let closeButton = NSButton(title: "", target: nil, action: nil)
+    private var update: Aggiornamento?
+    private var onIgnore: (() -> Void)?
+
+    init() {
+        super.init(frame: .zero)
+        orientation = .horizontal
+        spacing = 10
+        edgeInsets = NSEdgeInsets(top: 7, left: 14, bottom: 7, right: 14)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor(srgbRed: 0.12, green: 0.2, blue: 0.32, alpha: 1).cgColor
+        message.font = .systemFont(ofSize: 12.5)
+        message.textColor = NSColor(srgbRed: 0.78, green: 0.87, blue: 0.98, alpha: 1)
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Chiudi")
+        closeButton.isBordered = false
+        for button in [copyButton, notesButton, ignoreButton] {
+            button.bezelStyle = .rounded
+            button.controlSize = .small
+        }
+        for button in [copyButton, notesButton, ignoreButton, closeButton] {
+            button.target = self
+            button.action = #selector(clicked(_:))
+        }
+        [message, spacer, copyButton, notesButton, ignoreButton, closeButton].forEach(addArrangedSubview)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ update: Aggiornamento, onIgnore: @escaping () -> Void) {
+        self.update = update
+        self.onIgnore = onIgnore
+        message.stringValue = "Hydragram \(update.version) disponibile"
+        isHidden = false
+    }
+
+    @objc private func clicked(_ sender: NSButton) {
+        switch sender {
+        case copyButton:
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString("brew upgrade --cask hydragram", forType: .string)
+        case notesButton:
+            if let url = update?.notesURL { NSWorkspace.shared.open(url) }
+        case ignoreButton:
+            onIgnore?()
+            isHidden = true
+        default:
+            isHidden = true
+        }
     }
 }
 

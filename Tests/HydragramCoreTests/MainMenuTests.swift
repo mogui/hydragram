@@ -36,6 +36,12 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(formati, ["PlantUML", "Mermaid", "D2", "Graphviz DOT"])
     }
 
+    func testSetAsDefaultAppIsInTheAppMenuWithoutShortcut() {
+        XCTAssertEqual(Command.impostaAppPredefinita.title, "Imposta Hydragram come app predefinita...")
+        XCTAssertTrue(MainMenu.sections[0].entries.contains(.command(.impostaAppPredefinita)))
+        XCTAssertNil(MenuEntry.command(.impostaAppPredefinita).shortcut)
+    }
+
     func testShortcutsAreUniqueAndCommandPStaysWithPrint() {
         let shortcuts = entries.compactMap(\.shortcut)
         XCTAssertEqual(Set(shortcuts).count, shortcuts.count)

@@ -38,6 +38,19 @@ final class OpeningTests: XCTestCase {
         XCTAssertNil(opened.sorgente)
     }
 
+    func testWordTemplateDotOpensUnreadableAndReadOnly() throws {
+        let opened = try open("template.dot", Data([0xD0, 0xCF, 0x11, 0xE0, 0xFF, 0xFE]))
+        XCTAssertEqual(opened.openingError, "File illeggibile: non è un file di testo. Aperto in sola lettura, non verrà salvato.")
+    }
+
+    func testTextFileHasNoOpeningError() throws {
+        XCTAssertNil(try open("diagram.dot", Data("digraph { a -> b }".utf8)).openingError)
+    }
+
+    func testBinaryExcalidrawImageIsNotUnreadable() throws {
+        XCTAssertNil(try open("scena.excalidraw.png", Data([0x89, 0x50, 0x4E, 0x47, 0xFF])).openingError)
+    }
+
     func testLinkedFileOfASupportedFormatOpensAsDocumento() {
         XCTAssertEqual(LinkDestination(fileURL: URL(fileURLWithPath: "/tmp/altro.MMD")), .documento)
         XCTAssertEqual(LinkDestination(fileURL: URL(fileURLWithPath: "/tmp/scena.excalidraw.svg")), .documento)
