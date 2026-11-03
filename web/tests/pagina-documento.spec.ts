@@ -1364,3 +1364,113 @@ test("a Ricarica keeps the zoom and pan of the Mappa", async ({ page }) => {
   await expect(mappa(page)).toContainText("Deploy");
   expect(await transform()).toBe(zoomed);
 });
+
+const svgText = (page: Page, svg: string) =>
+  page.evaluate((svg) => {
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const root = doc.documentElement;
+    return { error: !!doc.querySelector("parsererror"), text: root.textContent ?? "", width: Number(root.getAttribute("width")), height: Number(root.getAttribute("height")) };
+  }, svg);
+
+test("a Mappa export is the whole Mappa with the branches expanded or collapsed as on screen, whatever its zoom and pan", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadMappa(page, "# Shop\n\n## Flusso\n\n### Carrello\n\n## Deploy\n");
+  await expect(mappa(page)).toContainText("Carrello");
+
+  await mappa(page).locator("g.markmap-node", { hasText: "Flusso" }).locator("circle").dispatchEvent("click");
+  await expect(mappa(page)).not.toContainText("Carrello");
+  const before = await svgText(page, await exportedSvg(page));
+
+  const box = (await mappa(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 300, box.y + box.height / 2 + 200, { steps: 5 });
+  await page.mouse.up();
+  const after = await svgText(page, await exportedSvg(page));
+
+  expect(before.error).toBe(false);
+  for (const text of ["Shop", "Flusso", "Deploy"]) expect(before.text).toContain(text);
+  expect(before.text).not.toContain("Carrello");
+  expect(after).toEqual(before);
+
+  const png = await exportedPng(page, { scala: 2 });
+  expect(Buffer.from(png, "base64").subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  expect(await pngPixel(page, png)).toMatchObject({ width: Math.round(before.width * 2), height: Math.round(before.height * 2) });
+});
+
+test("a Mappa export in the dark tema has the dark Mappa colours and background", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadMappa(page, "# Shop\n\n## Flusso\n");
+  await expect(mappa(page)).toContainText("Flusso");
+
+  const png = await exportedPng(page, { tema: "scuro" });
+  const textColour = await page.evaluate((svg) => {
+    const host = document.createElement("div");
+    host.innerHTML = svg;
+    document.body.append(host);
+    const colour = getComputedStyle(host.querySelector("svg")!).color;
+    host.remove();
+    return colour;
+  }, await exportedSvg(page, { tema: "scuro" }));
+
+  expect((await pngPixel(page, png, 0, 0)).rgba).toEqual([0x28, 0x2c, 0x34, 255]);
+  expect(textColour).toBe("rgb(238, 238, 238)");
+});
+
+test("Copia Anteprima of the Anteprima testo is its HTML, light, with diagram blocks as PNG 2x images", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "# Titolo\n\nTesto **forte**\n\n```dot\ndigraph { Alfa -> Beta }\n```\n", "affiancato", null, "scuro");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
+
+  const { html } = (await page.evaluate(() => (window as any).hydragram.copia())) as { html: string };
+  const copied = await page.evaluate((html) => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return {
+      h1: doc.querySelector("h1")?.textContent,
+      strong: doc.querySelector("strong")?.textContent,
+      svgs: doc.querySelectorAll("svg").length,
+      images: [...doc.querySelectorAll("img")].map((img) => ({ src: img.getAttribute("src")!, width: Number(img.getAttribute("width")) })),
+    };
+  }, html);
+
+  expect(copied).toMatchObject({ h1: "Titolo", strong: "forte", svgs: 0 });
+  expect(copied.images).toHaveLength(1);
+  const [image] = copied.images;
+  expect(image.src).toMatch(/^data:image\/png;base64,/);
+  const png = await pngPixel(page, image.src.replace(/^data:image\/png;base64,/, ""));
+  expect(png.width).toBe(image.width * 2);
+  expect(png.rgba).toEqual([255, 255, 255, 255]);
+});
+
+test("in print only the Anteprima testo shows, at its whole length", async ({ page }) => {
+  await openWithStubHost(page);
+  const paragraphs = Array.from({ length: 80 }, (_, i) => `Paragrafo ${i + 1}`).join("\n\n");
+  await load(page, "markdown", `# Titolo\n\n${paragraphs}\n`, "affiancato");
+  await expect(anteprimaTesto(page)).toContainText("Paragrafo 80");
+
+  await page.emulateMedia({ media: "print" });
+
+  await expect(sorgente(page)).toBeHidden();
+  await expect(mappa(page)).toBeHidden();
+  await expect(anteprimaTesto(page)).toBeVisible();
+  const { scrollHeight, clientHeight } = await anteprimaTesto(page).evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
+  expect(scrollHeight).toBe(clientHeight);
+});
+
+test("before the PDF the Anteprima testo is redrawn in the light variant of its theme, and setAspetto brings the Aspetto back", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "# Titolo\n\n```dot\ndigraph { Alfa -> Beta }\n```\n", "affiancato", null, "scuro", { temaMarkdown: "Serif" });
+  const diagramma = anteprimaTesto(page).locator(".diagramma > svg");
+  await expect(diagramma).toContainText("Beta");
+  const background = () => anteprimaTesto(page).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await background()).toBe("rgb(31, 28, 24)");
+
+  await page.evaluate(() => (window as any).hydragram.preparaPdf());
+
+  expect(await background()).toBe("rgb(251, 248, 241)");
+  expect((await diagramma.getAttribute("style")) ?? "").not.toContain("invert");
+
+  await page.evaluate(() => (window as any).hydragram.setAspetto("scuro"));
+  await expect.poll(background).toBe("rgb(31, 28, 24)");
+  await expect.poll(() => diagramma.getAttribute("style")).toContain("invert");
+});

@@ -28,11 +28,12 @@ final class MainMenuTests: XCTestCase {
 
     func testTheExportCommandsAreInTheFileMenu() {
         let file = MainMenu.sections.first { $0.title == "File" }!
-        for command in [Command.esporta(.png), .esporta(.svg), .copiaAnteprima] {
+        for command in [Command.esporta(.png), .esporta(.svg), .esporta(.pdf), .copiaAnteprima] {
             XCTAssertTrue(file.entries.contains(.command(command)), command.title)
         }
         XCTAssertEqual(Command.esporta(.png).title, "Esporta PNG...")
         XCTAssertEqual(Command.esporta(.svg).title, "Esporta SVG...")
+        XCTAssertEqual(Command.esporta(.pdf).title, "Esporta PDF...")
         XCTAssertEqual(Command.copiaAnteprima.title, "Copia Anteprima")
     }
 

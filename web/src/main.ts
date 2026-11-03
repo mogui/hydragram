@@ -268,11 +268,33 @@ window.hydragram = {
   },
   // Renders the current Sorgente again, so zoom and pan of the Anteprima never matter.
   async export(args) {
+    if (editor && format === "markdown" && vistaMarkdown() === "mappa") return { data: await exportImage(vistaMappa.svg(args.tema), args) };
     const renderer = renderers[format];
     if (!editor || !renderer) return { error: { line: 1, message: "Nessuna Anteprima da esportare" } };
     const result = await renderer(editor.state.doc.toString(), {}, args.tema);
     if ("error" in result) return result;
     return { data: await exportImage(result.svg, args) };
+  },
+  async preparaPdf() {
+    if (!editor || format !== "markdown") return;
+    document.body.dataset.aspetto = "chiaro";
+    applyTemaMarkdown(anteprimaTesto, mappaEl, soloAnteprima.temaMarkdown ?? "Sistema", "chiaro");
+    await renderMarkdown(anteprimaTesto, editor.state.doc.toString(), folder, "chiaro");
+  },
+  // Light, without theme CSS: Mail and Docs keep their own styles. Diagram blocks become PNG 2x images, which they can paste.
+  async copia() {
+    const copy = document.createElement("div");
+    await renderMarkdown(copy, editor?.state.doc.toString() ?? "", folder, "chiaro");
+    for (const svg of copy.querySelectorAll<SVGSVGElement>(".diagramma > svg")) {
+      const args = { tipo: "png", scala: 2, sfondoTrasparente: false, tema: "chiaro" } as const;
+      const png = await exportImage(new XMLSerializer().serializeToString(svg), args);
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      image.width = image.naturalWidth / 2;
+      svg.replaceWith(image);
+    }
+    return { html: copy.innerHTML };
   },
   // A normal edit: reported as contentChanged, undoable on its own, the written line highlighted.
   setRenderOption({ id, value }) {

@@ -66,6 +66,10 @@ declare global {
       setRenderOption(args: RenderOptionArgs): void;
       setAspetto(aspetto: Aspetto): void;
       export(args: ExportArgs): Promise<ExportResult>;
+      /** Copia Anteprima of the Anteprima testo: its HTML, from which the host also derives the RTF. */
+      copia(): Promise<{ html: string }>;
+      /** Redraws the Anteprima testo in its light variant before the print to PDF; `setAspetto` restores it. */
+      preparaPdf(): Promise<void>;
       /** Excalidraw: the file's new bytes in base64, written by Cmd+S. */
       save(): Promise<string>;
     };

@@ -33,6 +33,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     init(document: Document) {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(AppSchemeHandler(), forURLScheme: AppSchemeHandler.scheme)
+        // Theme backgrounds (code blocks, Serif paper) belong in the PDF of the Anteprima testo.
+        configuration.preferences.shouldPrintBackgrounds = true
         webView = DocumentWebView(frame: .zero, configuration: configuration)
         hasLayout = document.format != .excalidraw && document.session != nil
         hasRenderOptions = !document.format.renderOptions.isEmpty && document.session != nil
@@ -155,7 +157,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             menuItem.showsIndicator = false
             menuItem.menu = NSMenu()
             menuItem.menu.delegate = self
-            menuItem.isEnabled = hydragramDocument.map { !$0.format.exports.isEmpty && $0.session != nil } ?? false
+            menuItem.isEnabled = hydragramDocument.map { $0.format.copia() != nil && $0.session != nil } ?? false
             menuItem.autovalidates = false
             exportItem = menuItem
             updateExportToolTip()
@@ -263,8 +265,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private var exportCommands: [Command] {
         Command.allCases.filter {
             switch $0 {
-            case .esporta(let tipo): hydragramDocument?.format.exports.contains(tipo) == true
-            case .copiaAnteprima: hydragramDocument?.format.exports.isEmpty == false
+            case .esporta(let tipo): hydragramDocument?.format.exports(soloAnteprima).contains(tipo) == true
+            case .copiaAnteprima: hydragramDocument?.format.copia(soloAnteprima) != nil
             default: false
             }
         }
@@ -300,9 +302,16 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         let command = sender as? Command ?? (sender as? NSMenuItem)?.representedObject as? Command
         guard case .esporta(let tipo) = command, isAvailable(.esporta(tipo)), let window, let document = hydragramDocument else { return }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [tipo == .png ? .png : .svg]
+        panel.allowedContentTypes = [UTType(filenameExtension: tipo.rawValue)!]
         panel.nameFieldStringValue = tipo.nomeProposto(for: document.fileURL)
         if let folder = document.fileURL?.deletingLastPathComponent() { panel.directoryURL = folder }
+        if tipo == .pdf {
+            panel.beginSheetModal(for: window) { [weak self] response in
+                guard response == .OK, let url = panel.url else { return }
+                Task { @MainActor in await self?.exportPDF(to: url) }
+            }
+            return
+        }
         let accessory = ExportAccessory(tipo: tipo, impostazioni: Self.impostazioniExport[tipo], tema: Self.impostazioniExport.tema)
         panel.accessoryView = accessory
         // NSSavePanel asks before overwriting an existing file.
@@ -321,9 +330,31 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         }
     }
 
-    /// PNG 2x plus SVG, in the tema of the last export.
+    /// The Anteprima testo in the light variant of the current Markdown theme, diagrams as vectors.
+    private func exportPDF(to url: URL) async {
+        guard let window else { return }
+        do {
+            _ = try await webView.callAsyncJavaScript(HostCall.preparaPdf, contentWorld: .page)
+            try await PDFA4.write(webView, to: url, in: window)
+        } catch {
+            presentError(error)
+        }
+        _ = try? await webView.evaluateJavaScript(HostCall.setAspetto(NSApp.aspetto))
+    }
+
+    /// PNG 2x plus SVG in the tema of the last export, or HTML plus RTF for the Anteprima testo.
     @objc func copyAnteprima(_ sender: Any?) {
         guard isAvailable(.copiaAnteprima) else { return }
+        if hydragramDocument?.format.copia(soloAnteprima) == .richText {
+            Task { @MainActor in
+                do {
+                    try await copyRichText()
+                } catch {
+                    presentError(error)
+                }
+            }
+            return
+        }
         let tema = Self.impostazioniExport.tema
         Task { @MainActor in
             do {
@@ -337,6 +368,21 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
                 presentError(error)
             }
         }
+    }
+
+    private func copyRichText() async throws {
+        let result = try await webView.callAsyncJavaScript(HostCall.copia, contentWorld: .page) as? [String: Any]
+        guard let html = result?["html"] as? String else { throw CocoaError(.fileWriteUnknown) }
+        let page = "<html><head><meta charset=\"utf-8\"></head><body>\(html)</body></html>"
+        let attributed = try NSAttributedString(
+            data: Data(page.utf8), options: [.documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue],
+            documentAttributes: nil
+        )
+        let rtf = try attributed.data(from: NSRange(location: 0, length: attributed.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(html, forType: .html)
+        pasteboard.setData(rtf, forType: .rtf)
     }
 
     /// Byte esportati by the Pagina Documento, which renders the whole diagram again.

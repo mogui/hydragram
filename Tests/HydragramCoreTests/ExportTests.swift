@@ -34,9 +34,27 @@ final class ExportTests: XCTestCase {
 
     func testDiagramFormatsExportPngAndSvg() {
         for format in [Format.plantuml, .mermaid, .d2, .dot] {
-            XCTAssertEqual(format.exports, [.png, .svg], "\(format)")
+            XCTAssertEqual(format.exports(), [.png, .svg], "\(format)")
+            XCTAssertEqual(format.copia(), .immagine, "\(format)")
         }
-        XCTAssertEqual(Format.markdown.exports, [])
+    }
+
+    func testTheMarkdownAnteprimaTestoExportsAPdfAndCopiesAsRichText() {
+        XCTAssertEqual(Format.markdown.exports(), [.pdf])
+        XCTAssertEqual(Format.markdown.copia(), .richText)
+        XCTAssertEqual(TipoExport.pdf.nomeProposto(for: URL(fileURLWithPath: "/tmp/nota.md")), "nota.pdf")
+    }
+
+    func testTheMarkdownMappaExportsPngAndSvgAndCopiesAsAnImage() {
+        var soloAnteprima = SoloAnteprima()
+        soloAnteprima.set(.markdownAnteprima, .text("Mappa"))
+        XCTAssertEqual(Format.markdown.exports(soloAnteprima), [.png, .svg])
+        XCTAssertEqual(Format.markdown.copia(soloAnteprima), .immagine)
+    }
+
+    func testExcalidrawHasNoExportYet() {
+        XCTAssertEqual(Format.excalidraw.exports(), [])
+        XCTAssertNil(Format.excalidraw.copia())
     }
 
     func testExportAsksThePageForTheChosenTypeAndSettings() throws {

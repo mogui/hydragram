@@ -60,3 +60,11 @@ body[data-aspetto="scuro"] { background: #282c34; color-scheme: dark; }
 body[data-aspetto="scuro"] .anteprima, body[data-aspetto="scuro"] .mappa { border-left-color: #3b4048; }
 .mappa.markmap-dark { background: #282c34; }
 .canvas { flex: 1; min-width: 0; height: 100%; }
+/* PDF and print of the Anteprima testo: only it, at its whole length, paginated by the print. */
+@media print {
+  html, body { height: auto; }
+  body[data-vista="testo"]:has(> .anteprima-testo) { display: block; background: none; }
+  body[data-vista="testo"]:has(> .anteprima-testo) .sorgente, body[data-vista="testo"]:has(> .anteprima-testo) .anteprima, body[data-vista="testo"]:has(> .anteprima-testo) .mappa { display: none !important; }
+  body[data-vista="testo"]:has(> .anteprima-testo) .anteprima-testo { display: block !important; height: auto; overflow: visible; border: 0; }
+  .anteprima-testo .diagramma, .anteprima-testo pre, .anteprima-testo img { break-inside: avoid; }
+}

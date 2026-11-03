@@ -60,28 +60,33 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
   else img.setAttribute("data-non-caricata", "");
 });
 
-let renderToken = 0;
-// Results of the previous render, reused so unchanged blocks don't flicker at every keystroke.
-let cache = new Map<string, Promise<RenderResult>>();
+// Per container: the Anteprima testo and the off-screen copies of Copia Anteprima never cancel each other.
+const renderTokens = new WeakMap<HTMLElement, number>();
+// Results of the previous render per container, reused so unchanged blocks don't flicker at every keystroke.
+const caches = new WeakMap<HTMLElement, Map<string, Promise<RenderResult>>>();
 
 /** Renders a Markdown Sorgente into the Anteprima testo: sanitized HTML, then each diagram block in place. */
 /** `documentFolder` is the `file://` URL of the Documento's folder that relative images resolve on; diagram blocks render in `aspetto`. */
+/** Resolves when every diagram block is in place. */
 export function renderMarkdown(container: HTMLElement, sorgente: string, documentFolder: string | null, aspetto: Aspetto) {
-  const token = ++renderToken;
+  const token = (renderTokens.get(container) ?? 0) + 1;
+  renderTokens.set(container, token);
+  const cache = caches.get(container) ?? new Map<string, Promise<RenderResult>>();
   folder = documentFolder;
   const env = { diagrammi: [] as Diagramma[] };
   const html = md.render(sorgente, env);
   container.innerHTML = DOMPurify.sanitize(html, { USE_PROFILES: { html: true, mathMl: true, svg: true } });
   for (const img of container.querySelectorAll("img[data-non-caricata]")) img.replaceWith(img.getAttribute("alt") ?? "");
   const next = new Map<string, Promise<RenderResult>>();
+  const placed: Promise<void>[] = [];
   for (const el of container.querySelectorAll<HTMLElement>("[data-diagramma]")) {
     const diagramma = env.diagrammi[Number(el.dataset.diagramma)];
     if (!diagramma) continue;
     const key = `${diagramma.format}\n${aspetto}\n${diagramma.sorgente}`;
     const result = next.get(key) ?? cache.get(key) ?? renderers[diagramma.format]!(diagramma.sorgente, {}, aspetto);
     next.set(key, result);
-    result.then((result) => {
-      if (token !== renderToken) return;
+    placed.push(result.then((result) => {
+      if (token !== renderTokens.get(container)) return;
       if ("svg" in result) {
         el.innerHTML = result.svg;
       } else {
@@ -91,7 +96,8 @@ export function renderMarkdown(container: HTMLElement, sorgente: string, documen
         const riga = diagramma.line + Math.min(Math.max(result.error.line, 1), righe) - 1;
         el.textContent = `Riga ${riga}: ${result.error.message}`;
       }
-    });
+    }));
   }
-  cache = next;
+  caches.set(container, next);
+  return Promise.all(placed).then(() => {});
 }

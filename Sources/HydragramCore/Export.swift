@@ -1,8 +1,9 @@
 import Foundation
 
-/// An image export of a diagram. The raw value is the id passed to the Pagina Documento and the file extension.
+/// An export of the Anteprima: an image of a diagram or of the Mappa, or the PDF of the Anteprima testo.
+/// The raw value is the id passed to the Pagina Documento and the file extension.
 public enum TipoExport: String, CaseIterable, Sendable {
-    case png, svg
+    case png, svg, pdf
 
     /// The file name proposed in the save panel: the Documento's name with the export extension.
     public func nomeProposto(for fileURL: URL?) -> String {
@@ -10,13 +11,32 @@ public enum TipoExport: String, CaseIterable, Sendable {
     }
 }
 
+/// What Copia Anteprima writes on the pasteboard: PNG 2x plus SVG, or HTML plus RTF.
+public enum Copia: Sendable {
+    case immagine, richText
+}
+
 extension Format {
-    /// Registro dei Formati: the exports of this Formato, in menu order.
-    public var exports: [TipoExport] {
+    /// Registro dei Formati: the exports of this Formato, in menu order. Markdown depends on the Anteprima shown (Anteprima testo or Mappa).
+    public func exports(_ soloAnteprima: SoloAnteprima = SoloAnteprima()) -> [TipoExport] {
         switch self {
         case .plantuml, .mermaid, .d2, .dot: [.png, .svg]
-        case .excalidraw, .markdown: []
+        case .markdown: Self.mostraMappa(soloAnteprima) ? [.png, .svg] : [.pdf]
+        case .excalidraw: []
         }
+    }
+
+    /// Registro dei Formati: the Copia Anteprima of this Formato, nil when it has none.
+    public func copia(_ soloAnteprima: SoloAnteprima = SoloAnteprima()) -> Copia? {
+        switch self {
+        case .plantuml, .mermaid, .d2, .dot: .immagine
+        case .markdown: Self.mostraMappa(soloAnteprima) ? .immagine : .richText
+        case .excalidraw: nil
+        }
+    }
+
+    private static func mostraMappa(_ soloAnteprima: SoloAnteprima) -> Bool {
+        soloAnteprima.value(of: .markdownAnteprima) == .text("Mappa")
     }
 }
 

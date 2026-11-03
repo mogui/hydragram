@@ -16,7 +16,7 @@ public enum Command: Hashable, CaseIterable, Sendable {
 
     public static let allCases: [Command] = [
         .layoutAnteprima, .layoutAffiancato, .layoutSorgente, .layoutSuccessivo,
-        .salva, .ricaricaDaDisco, .esporta(.png), .esporta(.svg), .copiaAnteprima, .nuovoDocumento, .apri, .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti,
+        .salva, .ricaricaDaDisco, .esporta(.png), .esporta(.svg), .esporta(.pdf), .copiaAnteprima, .nuovoDocumento, .apri, .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti,
         .opzioniDiRender, .aspettoSistema, .aspettoChiaro, .aspettoScuro,
         .controlloAggiornamenti, .controllaAggiornamentiOra, .impostaAppPredefinita,
     ] + RenderOption.allCases.flatMap { option in option.values.map { Command.renderOption(option, $0) } }

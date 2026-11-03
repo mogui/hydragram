@@ -9,5 +9,6 @@ let package = Package(
         .executableTarget(name: "Hydragram", dependencies: ["HydragramCore"]),
         .executableTarget(name: "infoplist", dependencies: ["HydragramCore"]),
         .testTarget(name: "HydragramCoreTests", dependencies: ["HydragramCore"]),
+        .testTarget(name: "HydragramTests", dependencies: ["Hydragram"]),
     ]
 )

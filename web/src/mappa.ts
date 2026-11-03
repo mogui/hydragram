@@ -1,5 +1,6 @@
 import { Transformer } from "markmap-lib";
 import { Markmap, deriveOptions } from "markmap-view";
+import type { Aspetto } from "./bridge";
 
 const transformer = new Transformer();
 
@@ -19,6 +20,23 @@ export function mappa(container: HTMLElement) {
       markmap.setOptions({ initialExpandLevel: -1, ...deriveOptions(frontmatter?.markmap) });
       await markmap.setData(root);
       if (fit) await markmap.fit();
+    },
+    /** The whole Mappa as on screen (folded branches stay folded), without zoom and pan, in `tema`. */
+    svg(tema: Aspetto) {
+      const live = container.querySelector("svg")!;
+      const content = live.querySelector<SVGGElement>(":scope > g")!;
+      // Whole pixels, so the PNG has no half-covered edge.
+      const box = content.getBBox();
+      const [x, y] = [Math.floor(box.x), Math.floor(box.y)];
+      const [width, height] = [Math.ceil(box.x + box.width) - x, Math.ceil(box.y + box.height) - y];
+      const clone = live.cloneNode(true) as SVGSVGElement;
+      clone.querySelector(":scope > g")!.removeAttribute("transform");
+      clone.setAttribute("viewBox", `${x} ${y} ${width} ${height}`);
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      // markmap's dark variables apply under `.markmap-dark`, an ancestor the standalone SVG lacks.
+      const style = clone.querySelector("style");
+      if (tema === "scuro" && style) style.textContent = style.textContent!.replace(".markmap-dark .markmap{", ".markmap{");
+      return new XMLSerializer().serializeToString(clone);
     },
     reset() {
       markmap?.destroy();

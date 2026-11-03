@@ -28,7 +28,7 @@ public enum MainMenu {
         ]),
         MenuSection(title: "File", entries: [
             .command(.nuovoDocumento), .command(.apri), .close, .command(.salva), .command(.ricaricaDaDisco), .separator,
-            .command(.esporta(.png)), .command(.esporta(.svg)), .command(.copiaAnteprima), .separator,
+            .command(.esporta(.png)), .command(.esporta(.svg)), .command(.esporta(.pdf)), .command(.copiaAnteprima), .separator,
             .command(.mostraNelFinder), .command(.copiaPercorso), .command(.rimuoviDaiFileRecenti), .separator,
             .print,
         ]),

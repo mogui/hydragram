@@ -55,6 +55,13 @@ public enum HostCall {
         return "return await window.hydragram.export(\(jsonLiteral(args)));"
     }
 
+    /// Body for `callAsyncJavaScript`: resolves with `{html}`, the Anteprima testo for Copia Anteprima (light, diagrams as PNG 2x).
+    public static let copia = "return await window.hydragram.copia();"
+
+    /// Body for `callAsyncJavaScript`: redraws the Anteprima testo in its light variant and resolves when it is ready to print to PDF.
+    /// `setAspetto` restores the Aspetto afterwards.
+    public static let preparaPdf = "await window.hydragram.preparaPdf();"
+
     /// JSON object literal safe to embed in a script: JSONEncoder escapes `/`, and U+2028/U+2029 are escaped here.
     private static func jsonLiteral(_ value: some Encodable) -> String {
         let encoder = JSONEncoder()
