@@ -33,13 +33,13 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let document = hydragramDocument else { return }
-        let format = document.fileURL?.pathExtension ?? ""
-        webView.evaluateJavaScript(HostCall.load(format: format, content: document.content))
+        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.content))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         switch PageMessage(body: message.body) {
         case .contentChanged(let content):
+            guard hydragramDocument?.content != nil else { return }
             hydragramDocument?.content = content
             hydragramDocument?.updateChangeCount(.changeDone)
         case .renderState, nil:

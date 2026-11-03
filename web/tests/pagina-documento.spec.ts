@@ -12,20 +12,41 @@ async function openWithStubHost(page: Page) {
 
 const sentToHost = (page: Page) => page.evaluate(() => (window as any).sentToHost);
 
-test("a loaded Documento shows its Sorgente and reports a successful render", async ({ page }) => {
-  await openWithStubHost(page);
-  await page.evaluate(() => (window as any).hydragram.load({ format: "mermaid", content: "graph TD\nA-->B" }));
+const load = (page: Page, format: string, content: string | null) =>
+  page.evaluate(([format, content]) => (window as any).hydragram.load({ format, content }), [format, content] as const);
 
-  await expect(page.getByRole("textbox")).toHaveValue("graph TD\nA-->B");
+const sorgente = (page: Page) => page.getByRole("textbox");
+const anteprima = (page: Page) => page.getByTestId("anteprima");
+
+test("a valid Mermaid Sorgente renders an SVG in the Anteprima and reports a successful render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta");
+
+  await expect(sorgente(page)).toHaveText("graph TDAlpha-->Beta");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
   expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
 });
 
-test("editing the Sorgente reports the modified content to the host", async ({ page }) => {
+test("editing the Sorgente reports the modified content and re-renders the Anteprima", async ({ page }) => {
   await openWithStubHost(page);
-  await page.evaluate(() => (window as any).hydragram.load({ format: "mermaid", content: "graph TD" }));
+  await load(page, "mermaid", "graph TD\nAlpha-->Beta");
+  await expect(anteprima(page).locator("svg")).toContainText("Beta");
 
-  await page.getByRole("textbox").press("End");
-  await page.getByRole("textbox").pressSequentially("\nA-->B");
+  await sorgente(page).click();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("\nBeta-->Gamma");
 
-  expect(await sentToHost(page)).toContainEqual({ type: "contentChanged", content: "graph TD\nA-->B" });
+  await expect.poll(() => sentToHost(page)).toContainEqual({
+    type: "contentChanged",
+    content: "graph TD\nAlpha-->Beta\nBeta-->Gamma",
+  });
+  await expect(anteprima(page).locator("svg")).toContainText("Gamma");
+});
+
+test("a Documento without Sorgente shows no Sorgente and reports a successful render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "excalidraw", null);
+
+  await expect(sorgente(page)).toHaveCount(0);
+  expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
 });

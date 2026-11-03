@@ -7,7 +7,7 @@ export type PageMessage =
 /** Arguments of the host -> pagina `window.hydragram.load` call. */
 export interface LoadArgs {
   format: string;
-  content: string;
+  content: string | null;
 }
 
 declare global {
