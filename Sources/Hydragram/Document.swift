@@ -8,6 +8,20 @@ final class Document: NSDocument {
     var content: String?
     private var originalData = Data()
 
+    /// A Documento without a file, started from a template.
+    convenience init(untitled opened: OpenedDocument) {
+        self.init()
+        fileType = "public.data"
+        format = opened.format
+        content = opened.sorgente
+    }
+
+    override func defaultDraftName() -> String { "Senza titolo" }
+
+    override func fileNameExtension(forType typeName: String, saveOperation: NSDocument.SaveOperationType) -> String? {
+        MainActor.assumeIsolated { format.primaryExtension }
+    }
+
     override func makeWindowControllers() {
         addWindowController(DocumentWindowController(document: self))
     }

@@ -28,6 +28,9 @@ public enum Format: String, CaseIterable, Sendable {
         }
     }
 
+    /// The extension given to a new file of this Formato.
+    public var primaryExtension: String { extensions[0] }
+
     /// The Formato of a file name; the longest matching compound extension wins.
     init?(fileName: String) {
         let name = fileName.lowercased()

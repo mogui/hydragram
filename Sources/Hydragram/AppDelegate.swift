@@ -3,7 +3,7 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
-        _ = NSDocumentController.shared
+        _ = DocumentController()
         NSApp.mainMenu = mainMenu()
     }
 
@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let fileItem = NSMenuItem()
         fileItem.submenu = NSMenu(title: "File")
+        fileItem.submenu?.addItem(withTitle: "Nuovo...", action: #selector(NSDocumentController.newDocument(_:)), keyEquivalent: "n")
         fileItem.submenu?.addItem(withTitle: "Apri...", action: #selector(NSDocumentController.openDocument(_:)), keyEquivalent: "o")
         fileItem.submenu?.addItem(withTitle: "Chiudi", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         fileItem.submenu?.addItem(withTitle: "Salva", action: #selector(NSDocument.save(_:)), keyEquivalent: "s")
@@ -40,6 +41,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewItem.submenu?.addItem(withTitle: "Solo Sorgente", action: #selector(DocumentWindowController.showLayoutSorgente(_:)), keyEquivalent: "")
         viewItem.submenu?.addItem(withTitle: "Layout successivo", action: #selector(DocumentWindowController.showNextLayout(_:)), keyEquivalent: "\\")
         menu.addItem(viewItem)
+
+        // macOS adds the native tab commands to the Window menu.
+        let windowItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Finestra")
+        windowMenu.addItem(withTitle: "Riduci a icona", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowItem.submenu = windowMenu
+        menu.addItem(windowItem)
+        NSApp.windowsMenu = windowMenu
         return menu
     }
 }

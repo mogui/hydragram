@@ -1,8 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Tests run against the built page (`npm run build` first), served by `vite preview`.
-// PAGINA_PORT lets parallel worktrees run the suite side by side.
-const port = Number(process.env.PAGINA_PORT ?? 4173);
+// PW_PORT lets parallel worktrees run the suite at the same time.
+const port = Number(process.env.PW_PORT ?? 4173);
 
 export default defineConfig({
   testDir: "tests",

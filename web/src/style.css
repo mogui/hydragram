@@ -3,6 +3,8 @@ body { display: flex; }
 .sorgente, .anteprima { flex: 1; min-width: 0; height: 100%; overflow: auto; }
 .sorgente .cm-editor { height: 100%; font-size: 13px; }
 .sorgente .cm-editor.cm-focused { outline: none; }
-.anteprima { display: flex; align-items: flex-start; justify-content: center; padding: 16px; box-sizing: border-box; border-left: 1px solid #ddd; }
+.anteprima { display: flex; align-items: flex-start; justify-content: center; padding: 16px; box-sizing: border-box; border-left: 1px solid #ddd; overflow: hidden; cursor: grab; touch-action: none; }
+.anteprima > svg { flex: none; transform-origin: 0 0; }
+.anteprima[data-state="error"] > svg { opacity: .55; filter: grayscale(.6); }
 body[data-layout="anteprima"] .sorgente, body[data-layout="sorgente"] .anteprima { display: none; }
 body[data-layout="anteprima"] .anteprima { border-left: 0; }
