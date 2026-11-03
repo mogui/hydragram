@@ -34,4 +34,13 @@ final class HostCallTests: XCTestCase {
         XCTAssertEqual(context.evaluateScript("window.received.format").toString(), "excalidraw")
         XCTAssertTrue(context.evaluateScript("window.received.content === null").toBool())
     }
+
+    func testReloadDeliversContentAndChangedLinesToThePage() {
+        let context = JSContext()!
+        context.evaluateScript("var window = { hydragram: { reload: function (a) { window.received = a; } } };")
+        context.evaluateScript(HostCall.reload(content: "graph TD\nA-->C </script>", changedLines: [2, 3]))
+        XCTAssertNil(context.exception)
+        XCTAssertEqual(context.evaluateScript("window.received.content").toString(), "graph TD\nA-->C </script>")
+        XCTAssertEqual(context.evaluateScript("window.received.changedLines").toArray() as? [Int], [2, 3])
+    }
 }

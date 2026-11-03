@@ -5,7 +5,7 @@ import HydragramCore
 final class Document: NSDocument {
     private(set) var format: Format = .mermaid
     /// `nil` when the file is not text: the Documento has no Sorgente and saving writes back the original bytes.
-    var content: String?
+    private(set) var session: DocumentSession?
     private var originalData = Data()
 
     override func makeWindowControllers() {
@@ -18,12 +18,38 @@ final class Document: NSDocument {
         // Documents are read on the main thread (canConcurrentlyReadDocuments is false).
         MainActor.assumeIsolated {
             format = opened.format
-            content = opened.sorgente
+            session = opened.sorgente.map {
+                DocumentSession(content: $0, watcher: DirectoryWatcher(fileURL: url), clock: DispatchClock())
+            }
             originalData = data
         }
     }
 
     override func data(ofType typeName: String) throws -> Data {
-        MainActor.assumeIsolated { content.map { Data($0.utf8) } ?? originalData }
+        MainActor.assumeIsolated { session.map { Data($0.content.utf8) } ?? originalData }
+    }
+
+    override func save(
+        to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
+        completionHandler: @escaping (Error?) -> Void
+    ) {
+        super.save(to: url, ofType: typeName, for: saveOperation) { error in
+            if error == nil, saveOperation != .autosaveElsewhereOperation, saveOperation != .saveToOperation {
+                MainActor.assumeIsolated { self.session?.saved() }
+            }
+            completionHandler(error)
+        }
+    }
+
+    /// Mirrors the Sessione's Modifiche non salvate in the native indicator.
+    func syncModificheNonSalvate() {
+        guard let session else { return }
+        updateChangeCount(session.isModified ? .changeDone : .changeCleared)
+    }
+
+    /// After a Ricarica the file on disk is what the Documento shows: record its date, or saving would warn about an external change.
+    func didReload() {
+        fileModificationDate = fileURL.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date }
+        syncModificheNonSalvate()
     }
 }

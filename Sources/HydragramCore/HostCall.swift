@@ -7,8 +7,14 @@ public enum HostCall {
         "window.hydragram.load(\(jsonLiteral(["format": format.rawValue, "content": content])));"
     }
 
+    /// Replaces the Sorgente for a Ricarica, highlighting the 1-based `changedLines`.
+    public static func reload(content: String, changedLines: [Int]) -> String {
+        struct Args: Encodable { let content: String; let changedLines: [Int] }
+        return "window.hydragram.reload(\(jsonLiteral(Args(content: content, changedLines: changedLines))));"
+    }
+
     /// JSON object literal safe to embed in a script: JSONEncoder escapes `/`, and U+2028/U+2029 are escaped here.
-    private static func jsonLiteral(_ value: [String: String?]) -> String {
+    private static func jsonLiteral(_ value: some Encodable) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let json = String(decoding: try! encoder.encode(value), as: UTF8.self)
