@@ -49,9 +49,13 @@ public enum HostCall {
     public static let save = "return await window.hydragram.save();"
 
     /// Body for `callAsyncJavaScript`: resolves with `{data}` (byte esportati, base64) or `{error: {line, message}}`.
-    public static func export(_ tipo: TipoExport, _ impostazioni: ImpostazioniTipoExport, tema: Aspetto) -> String {
-        struct Args: Encodable { let tipo: String; let scala: Int; let sfondoTrasparente: Bool; let tema: String }
-        let args = Args(tipo: tipo.rawValue, scala: impostazioni.scala, sfondoTrasparente: impostazioni.sfondoTrasparente, tema: tema.rawValue)
+    /// `soloSelezione` exports only the selected Excalidraw elements.
+    public static func export(_ tipo: TipoExport, _ impostazioni: ImpostazioniTipoExport, tema: Aspetto, soloSelezione: Bool = false) -> String {
+        struct Args: Encodable { let tipo: String; let scala: Int; let sfondoTrasparente: Bool; let tema: String; let incorporaScena: Bool; let soloSelezione: Bool }
+        let args = Args(
+            tipo: tipo.rawValue, scala: impostazioni.scala, sfondoTrasparente: impostazioni.sfondoTrasparente, tema: tema.rawValue,
+            incorporaScena: impostazioni.incorporaScena, soloSelezione: soloSelezione
+        )
         return "return await window.hydragram.export(\(jsonLiteral(args)));"
     }
 

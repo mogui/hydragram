@@ -24,6 +24,8 @@ public enum PageMessage: Equatable, Sendable {
     case sceneChanged
     /// The file cannot be opened (an Excalidraw file without a valid scene): shown in the error banner.
     case openError(String)
+    /// How many Excalidraw elements are selected: "Solo selezione" is offered only when there are some.
+    case selezioneExcalidraw(Int)
 
     public init?(body: Any) {
         guard let dict = body as? [String: Any], let type = dict["type"] as? String else { return nil }
@@ -54,6 +56,9 @@ public enum PageMessage: Equatable, Sendable {
         case "openError":
             guard let message = dict["message"] as? String else { return nil }
             self = .openError(message)
+        case "selezione":
+            guard let elementi = dict["elementi"] as? Int else { return nil }
+            self = .selezioneExcalidraw(elementi)
         default:
             return nil
         }

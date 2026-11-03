@@ -11,7 +11,7 @@ import "@excalidraw/excalidraw/index.css";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
-import type { Aspetto } from "./bridge";
+import type { Aspetto, ExportArgs } from "./bridge";
 
 // Fonts are served from the bundle (`dist/fonts`, copied by vite.config.ts), never from the CDN.
 (window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = new URL("./", location.href).href;
@@ -24,6 +24,8 @@ const MIME: Record<Variant, string> = { json: "application/json", svg: "image/sv
 export interface Canvas {
   /** The file's new bytes in base64, in the variant it was opened as. */
   save(): Promise<string>;
+  /** Byte esportati in base64: the whole scene or only the selection, never zoom or scroll. */
+  export(args: ExportArgs): Promise<string>;
   /** Ricarica: replaces the scene, keeping zoom and scroll, as one undoable step. */
   reload(content: string): Promise<void>;
   setAspetto(aspetto: Aspetto): void;
@@ -35,6 +37,8 @@ interface Callbacks {
   /** The scene changed (elements or a saved option): not on selection, zoom or scroll. */
   onSceneChanged(): void;
   onGriglia(on: boolean): void;
+  /** How many elements are selected, on every change of that number. */
+  onSelezione(elementi: number): void;
 }
 
 const theme = (aspetto: Aspetto) => (aspetto === "scuro" ? "dark" : "light");
@@ -47,6 +51,12 @@ function base64Of(bytes: Uint8Array) {
   let binary = "";
   for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
   return btoa(binary);
+}
+
+async function image(variant: "svg" | "png", { elements, appState, files }: Parameters<typeof exportToSvg>[0]) {
+  if (variant === "svg") return base64Of(new TextEncoder().encode((await exportToSvg({ elements, appState, files })).outerHTML));
+  const png = await exportToBlob({ elements, appState, files, mimeType: MIME.png });
+  return base64Of(new Uint8Array(await png.arrayBuffer()));
 }
 
 function variantOf(bytes: Uint8Array): Variant {
@@ -78,6 +88,7 @@ export async function openCanvas(container: HTMLElement, content: string, aspett
   let current = aspetto;
   let sceneVersion = getSceneVersion(elements);
   let griglia = appState.gridModeEnabled;
+  let selezione = 0;
   /** Set while a Ricarica applies: its own onChange is not a modification. */
   let reloading = false;
   const api = await new Promise<ExcalidrawImperativeAPI>((resolve) => {
@@ -93,6 +104,8 @@ export async function openCanvas(container: HTMLElement, content: string, aspett
             const version = getSceneVersion(sceneElements);
             const changed = version !== sceneVersion || state.gridModeEnabled !== griglia;
             if (state.gridModeEnabled !== griglia) callbacks.onGriglia(state.gridModeEnabled);
+            const selected = Object.values(state.selectedElementIds).filter(Boolean).length;
+            if (selected !== selezione) callbacks.onSelezione((selezione = selected));
             sceneVersion = version;
             griglia = state.gridModeEnabled;
             if (changed && !reloading) callbacks.onSceneChanged();
@@ -109,12 +122,19 @@ export async function openCanvas(container: HTMLElement, content: string, aspett
       const files = api.getFiles();
       const current = { ...api.getAppState(), ...exportSettings };
       if (variant === "json") return base64Of(new TextEncoder().encode(serializeAsJSON(elements, current, files, "local")));
-      if (variant === "svg") {
-        const svg = await exportToSvg({ elements, appState: current, files });
-        return base64Of(new TextEncoder().encode(svg.outerHTML));
-      }
-      const png = await exportToBlob({ elements, appState: current, files, mimeType: MIME.png });
-      return base64Of(new Uint8Array(await png.arrayBuffer()));
+      return image(variant, { elements, appState: current, files });
+    },
+    export({ tipo, scala, sfondoTrasparente, tema, incorporaScena, soloSelezione }) {
+      const state = api.getAppState();
+      const elements = api.getSceneElements().filter((element) => !soloSelezione || state.selectedElementIds[element.id]);
+      const appState = {
+        ...state,
+        exportScale: scala,
+        exportBackground: !sfondoTrasparente,
+        exportWithDarkMode: tema === "scuro",
+        exportEmbedScene: incorporaScena,
+      };
+      return image(tipo, { elements, appState, files: api.getFiles() });
     },
     async reload(content) {
       const next = await scene(content).catch(() => undefined);

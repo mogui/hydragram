@@ -193,6 +193,7 @@ window.hydragram = {
           openCanvas(container, content, aspetto, {
             onSceneChanged: () => postToHost({ type: "sceneChanged" }),
             onGriglia: (griglia) => postToHost({ type: "renderOptions", values: { griglia }, disabled: {} }),
+            onSelezione: (elementi) => postToHost({ type: "selezione", elementi }),
           }),
         )
         .then(
@@ -268,6 +269,7 @@ window.hydragram = {
   },
   // Renders the current Sorgente again, so zoom and pan of the Anteprima never matter.
   async export(args) {
+    if (canvas) return { data: await canvas.export(args) };
     if (editor && format === "markdown" && vistaMarkdown() === "mappa") return { data: await exportImage(vistaMappa.svg(args.tema), args) };
     const renderer = renderers[format];
     if (!editor || !renderer) return { error: { line: 1, message: "Nessuna Anteprima da esportare" } };
@@ -286,7 +288,7 @@ window.hydragram = {
     const copy = document.createElement("div");
     await renderMarkdown(copy, editor?.state.doc.toString() ?? "", folder, "chiaro");
     for (const svg of copy.querySelectorAll<SVGSVGElement>(".diagramma > svg")) {
-      const args = { tipo: "png", scala: 2, sfondoTrasparente: false, tema: "chiaro" } as const;
+      const args = { tipo: "png", scala: 2, sfondoTrasparente: false, tema: "chiaro", incorporaScena: false, soloSelezione: false } as const;
       const png = await exportImage(new XMLSerializer().serializeToString(svg), args);
       const image = new Image();
       image.src = `data:image/png;base64,${png}`;

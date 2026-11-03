@@ -20,6 +20,15 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(ricordate[.svg], ImpostazioniTipoExport(scala: 2, sfondoTrasparente: false))
     }
 
+    func testIncorporaScenaIsRememberedPerExportTypeAndOffByDefault() {
+        let store = InMemoryStore()
+        XCTAssertFalse(ImpostazioniExport(store: store)[.svg].incorporaScena)
+        ImpostazioniExport(store: store)[.svg] = ImpostazioniTipoExport(scala: 1, sfondoTrasparente: false, incorporaScena: true)
+
+        XCTAssertTrue(ImpostazioniExport(store: store)[.svg].incorporaScena)
+        XCTAssertFalse(ImpostazioniExport(store: store)[.png].incorporaScena)
+    }
+
     func testTheTemaIsOneGlobalValue() {
         let store = InMemoryStore()
         ImpostazioniExport(store: store).tema = .scuro
@@ -52,9 +61,19 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(Format.markdown.copia(soloAnteprima), .immagine)
     }
 
-    func testExcalidrawHasNoExportYet() {
-        XCTAssertEqual(Format.excalidraw.exports(), [])
-        XCTAssertNil(Format.excalidraw.copia())
+    func testExcalidrawExportsPngAndSvg() {
+        XCTAssertEqual(Format.excalidraw.exports(), [.png, .svg])
+        XCTAssertEqual(Format.excalidraw.copia(), .immagine)
+    }
+
+    func testIncorporaSceneProposesTheExcalidrawImageVariantName() {
+        let disegno = URL(fileURLWithPath: "/tmp/disegno.excalidraw")
+        XCTAssertEqual(TipoExport.png.nomeProposto(for: disegno), "disegno.png")
+        XCTAssertEqual(TipoExport.png.nomeProposto(for: disegno, incorporaScena: true), "disegno.excalidraw.png")
+        let immagine = URL(fileURLWithPath: "/tmp/disegno.excalidraw.svg")
+        XCTAssertEqual(TipoExport.svg.nomeProposto(for: immagine), "disegno.svg")
+        XCTAssertEqual(TipoExport.svg.nomeProposto(for: immagine, incorporaScena: true), "disegno.excalidraw.svg")
+        XCTAssertEqual(TipoExport.png.nomeProposto(for: nil, incorporaScena: true), "Senza titolo.excalidraw.png")
     }
 
     func testExportAsksThePageForTheChosenTypeAndSettings() throws {
@@ -69,5 +88,20 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(args["scala"] as? Int, 3)
         XCTAssertEqual(args["sfondoTrasparente"] as? Bool, true)
         XCTAssertEqual(args["tema"] as? String, "scuro")
+        XCTAssertEqual(args["incorporaScena"] as? Bool, false)
+        XCTAssertEqual(args["soloSelezione"] as? Bool, false)
+    }
+
+    func testAnExcalidrawExportAsksForTheEmbeddedSceneAndOnlyTheSelection() throws {
+        let context = JSContext()!
+        context.evaluateScript("var window = { hydragram: { export: async function (a) { return { data: JSON.stringify(a) }; } } };")
+        let impostazioni = ImpostazioniTipoExport(scala: 1, sfondoTrasparente: false, incorporaScena: true)
+        let body = HostCall.export(.svg, impostazioni, tema: .chiaro, soloSelezione: true)
+        context.evaluateScript("(async function () { \(body) })().then(function (r) { window.result = r.data; });")
+        XCTAssertNil(context.exception)
+        let json = try XCTUnwrap(context.evaluateScript("window.result").toString())
+        let args = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        XCTAssertEqual(args["incorporaScena"] as? Bool, true)
+        XCTAssertEqual(args["soloSelezione"] as? Bool, true)
     }
 }
