@@ -1,5 +1,6 @@
 import { d2Directives } from "./d2";
 import { dotDirectives } from "./dot";
+import { markdownDirectives } from "./markdown";
 import { mermaidDirectives } from "./mermaid";
 import { plantumlDirectives } from "./plantuml";
 
@@ -15,6 +16,7 @@ export interface Directives {
 
 export const directives: Partial<Record<string, Directives>> = {
   mermaid: mermaidDirectives,
+  markdown: markdownDirectives,
   plantuml: plantumlDirectives,
   dot: dotDirectives,
   d2: d2Directives,

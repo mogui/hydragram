@@ -13,10 +13,19 @@ async function openWithStubHost(page: Page) {
 
 const sentToHost = (page: Page) => page.evaluate(() => (window as any).sentToHost);
 
-const load = (page: Page, format: string, content: string | null, layout = "affiancato", folder: string | null = null, aspetto = "chiaro") =>
+const load = (
+  page: Page,
+  format: string,
+  content: string | null,
+  layout = "affiancato",
+  folder: string | null = null,
+  aspetto = "chiaro",
+  soloAnteprima: Record<string, string> = {},
+) =>
   page.evaluate(
-    ([format, content, layout, folder, aspetto]) => (window as any).hydragram.load({ format, content, layout, folder, aspetto }),
-    [format, content, layout, folder, aspetto] as const,
+    ([format, content, layout, folder, aspetto, soloAnteprima]) =>
+      (window as any).hydragram.load({ format, content, layout, folder, aspetto, soloAnteprima }),
+    [format, content, layout, folder, aspetto, soloAnteprima] as const,
   );
 
 const setLayout = (page: Page, layout: string) =>
@@ -1210,4 +1219,148 @@ test("an export has the Opzioni di render of the Anteprima applied", async ({ pa
     return { width: Number(root.getAttribute("width")), height: Number(root.getAttribute("height")) };
   }, await exportedSvg(page));
   expect(size.width).toBeGreaterThan(size.height * 2);
+});
+
+const mappa = (page: Page) => page.getByTestId("mappa");
+const loadMappa = (page: Page, content: string, aspetto = "chiaro") =>
+  load(page, "markdown", content, "affiancato", null, aspetto, { vista: "Mappa" });
+
+test("the Mappa of a Markdown Documento shows its headings and follows a Ricarica", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadMappa(page, "# Shop\n\n## Flusso\n\n- Carrello\n\n## Deploy\n");
+
+  await expect(mappa(page)).toContainText("Shop");
+  await expect(mappa(page)).toContainText("Flusso");
+  await expect(mappa(page)).toContainText("Deploy");
+  await expect(anteprima(page)).toBeHidden();
+
+  await reload(page, "# Shop\n\n## Flusso\n\n## Monitoraggio\n", [5]);
+
+  await expect(mappa(page)).toContainText("Monitoraggio");
+  await expect(mappa(page)).not.toContainText("Deploy");
+});
+
+test("setting the Mappa expansion creates the markmap: frontmatter, changing it edits the line, resetting it removes line and container", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "# Shop\n\n## Flusso");
+  await expect.poll(() => lastRenderOptions(page)).toEqual({
+    type: "renderOptions",
+    values: { espansioneMappa: "tutto", vista: "Anteprima testo", temaMarkdown: "Sistema" },
+    disabled: {},
+  });
+
+  await setRenderOption(page, "espansioneMappa", "2");
+  await expect.poll(() => lastContent(page)).toBe("---\nmarkmap:\n  initialExpandLevel: 2\n---\n# Shop\n\n## Flusso");
+  await expect(righeCambiate(page)).toHaveText(["  initialExpandLevel: 2"]);
+
+  await setRenderOption(page, "espansioneMappa", "1");
+  await expect.poll(() => lastContent(page)).toBe("---\nmarkmap:\n  initialExpandLevel: 1\n---\n# Shop\n\n## Flusso");
+  expect((await lastRenderOptions(page)).values.espansioneMappa).toBe("1");
+
+  await setRenderOption(page, "espansioneMappa", "tutto");
+  await expect.poll(() => lastContent(page)).toBe("# Shop\n\n## Flusso");
+});
+
+test("the Mappa expansion goes into an existing frontmatter and leaves the rest of it alone", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "---\ntitle: Shop\nmarkmap:\n    colorFreezeLevel: 2\n---\n# Shop");
+
+  await setRenderOption(page, "espansioneMappa", "3");
+  await expect.poll(() => lastContent(page)).toBe("---\ntitle: Shop\nmarkmap:\n    initialExpandLevel: 3\n    colorFreezeLevel: 2\n---\n# Shop");
+
+  await setRenderOption(page, "espansioneMappa", "tutto");
+  await expect.poll(() => lastContent(page)).toBe("---\ntitle: Shop\nmarkmap:\n    colorFreezeLevel: 2\n---\n# Shop");
+});
+
+test("the Mappa opens expanded to the level written in the markmap: frontmatter", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadMappa(page, "---\nmarkmap:\n  initialExpandLevel: 2\n---\n# Shop\n\n## Flusso\n\n### Carrello");
+
+  await expect(mappa(page)).toContainText("Flusso");
+  await expect(mappa(page)).not.toContainText("Carrello");
+
+  await setRenderOption(page, "espansioneMappa", "tutto");
+  await expect(mappa(page)).toContainText("Carrello");
+});
+
+const anteprimaTesto = (page: Page) => page.locator(".anteprima-testo");
+
+test("Anteprima testo/Mappa and the Markdown theme change only the Anteprima: never a contentChanged", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "# Shop\n\n```js\nconst x = 1;\n```");
+
+  await setRenderOption(page, "vista", "Mappa");
+  await expect(mappa(page)).toContainText("Shop");
+  await expect(anteprimaTesto(page)).toBeHidden();
+  await setRenderOption(page, "temaMarkdown", "GitHub");
+  await setRenderOption(page, "vista", "Anteprima testo");
+  await expect(anteprimaTesto(page)).toBeVisible();
+  await expect(mappa(page)).toBeHidden();
+
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { vista: "Anteprima testo", temaMarkdown: "GitHub" } });
+  expect((await sentToHost(page)).filter((m: { type: string }) => m.type === "contentChanged")).toEqual([]);
+  // GitHub: github-markdown-css and the matching highlight.js theme.
+  await expect(anteprimaTesto(page)).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(anteprimaTesto(page).locator(".hljs-keyword")).toHaveCSS("color", "rgb(215, 58, 73)");
+});
+
+test("a Markdown Documento opens with the Solo Anteprima settings the host remembers", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "# Shop", "affiancato", null, "chiaro", { temaMarkdown: "Serif" });
+
+  await expect(anteprimaTesto(page)).toContainText("Shop");
+  await expect(anteprimaTesto(page)).toHaveCSS("font-family", /Georgia/);
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { vista: "Anteprima testo", temaMarkdown: "Serif" } });
+});
+
+for (const [tema, sfondo, keyword] of [
+  ["Sistema", "rgb(40, 44, 52)", "rgb(255, 255, 255)"],
+  ["GitHub", "rgb(13, 17, 23)", "rgb(255, 123, 114)"],
+  ["Serif", "rgb(31, 28, 24)", "rgb(255, 255, 255)"],
+] as const) {
+  test(`in scuro the ${tema} Markdown theme has its dark variant and matching highlight.js theme`, async ({ page }) => {
+    await openWithStubHost(page);
+    await load(page, "markdown", "# Shop\n\n```js\nconst x = 1;\n```", "affiancato", null, "chiaro", { temaMarkdown: tema });
+    await expect(anteprimaTesto(page)).toContainText("Shop");
+
+    await setAspetto(page, "scuro");
+
+    await expect(anteprimaTesto(page)).toHaveCSS("background-color", sfondo);
+    await expect(anteprimaTesto(page).locator(".hljs-keyword")).toHaveCSS("color", keyword);
+    expect((await sentToHost(page)).filter((m: { type: string }) => m.type === "contentChanged")).toEqual([]);
+  });
+}
+
+test("in scuro the Mappa uses its dark variant", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadMappa(page, "# Shop\n\n## Flusso", "scuro");
+
+  await expect(mappa(page)).toContainText("Flusso");
+  await expect(mappa(page)).toHaveClass(/markmap-dark/);
+  await setAspetto(page, "chiaro");
+  await expect(mappa(page)).not.toHaveClass(/markmap-dark/);
+});
+
+test("in scuro the diagram blocks of a Markdown Sorgente follow the dark rule of their Formato", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "```dot\ndigraph { a -> b }\n```", "affiancato", null, "scuro");
+
+  await expect(anteprimaTesto(page).locator(".diagramma > svg")).toHaveCSS("filter", "invert(0.93) hue-rotate(180deg)");
+});
+
+test("a Ricarica keeps the zoom and pan of the Mappa", async ({ page }) => {
+  await openWithStubHost(page);
+  await loadMappa(page, "# Shop\n\n## Flusso");
+  await expect(mappa(page)).toContainText("Flusso");
+  const box = (await mappa(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -300);
+  const transform = () => mappa(page).locator("svg > g").first().getAttribute("transform");
+  await expect.poll(transform).not.toBeNull();
+  const zoomed = await transform();
+
+  await reload(page, "# Shop\n\n## Flusso\n\n## Deploy", [5]);
+
+  await expect(mappa(page)).toContainText("Deploy");
+  expect(await transform()).toBe(zoomed);
 });

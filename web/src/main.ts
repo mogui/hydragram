@@ -12,11 +12,13 @@ import { directives } from "./directives";
 import { exportImage } from "./export";
 import { dotLanguage } from "./dot-language";
 import type { Canvas } from "./excalidraw";
+import { mappa } from "./mappa";
 import { renderMarkdown } from "./markdown";
 import { mermaidLanguage } from "./mermaid-language";
 import { plantumlLanguage } from "./plantuml-language";
 import { renderers } from "./renderers";
 import { syncScroll } from "./scroll-sync";
+import { applyTemaMarkdown } from "./temi-markdown";
 import { zoomPan } from "./zoom-pan";
 import "./style.css";
 
@@ -30,7 +32,16 @@ const anteprimaTesto = document.createElement("div");
 anteprimaTesto.className = "anteprima-testo";
 anteprimaTesto.dataset.testid = "anteprima";
 
+const mappaEl = document.createElement("div");
+mappaEl.className = "mappa";
+mappaEl.dataset.testid = "mappa";
+const vistaMappa = mappa(mappaEl);
+
 let folder: string | null = null;
+/** Solo Anteprima settings of the Documento: never written in the Sorgente, so never a contentChanged. */
+let soloAnteprima: Record<string, string> = {};
+const soloAnteprimaIds = ["vista", "temaMarkdown"];
+const vistaMarkdown = () => (soloAnteprima.vista === "Mappa" ? "mappa" : "testo");
 
 // Links never navigate the page: the host opens them (anchors inside the Anteprima testo excepted).
 anteprimaTesto.addEventListener("click", (event) => {
@@ -94,7 +105,19 @@ function highlight(lines: number[]) {
 
 function postRenderOptions(content: string) {
   const formatDirectives = directives[format];
-  if (formatDirectives) postToHost({ type: "renderOptions", ...formatDirectives.read(content) });
+  if (!formatDirectives) return;
+  const { values, disabled } = formatDirectives.read(content);
+  if (format === "markdown") {
+    values.vista = soloAnteprima.vista ?? "Anteprima testo";
+    values.temaMarkdown = soloAnteprima.temaMarkdown ?? "Sistema";
+  }
+  postToHost({ type: "renderOptions", values, disabled });
+}
+
+/** Shows the Solo Anteprima settings of a Markdown Documento on the page. */
+function applySoloAnteprima() {
+  document.body.dataset.vista = vistaMarkdown();
+  applyTemaMarkdown(anteprimaTesto, mappaEl, soloAnteprima.temaMarkdown ?? "Sistema", aspetto);
 }
 
 function markError(error: { line: number; message: string } | undefined) {
@@ -108,10 +131,12 @@ function markError(error: { line: number; message: string } | undefined) {
   editor.dispatch(setDiagnostics(editor.state, diagnostics));
 }
 
-async function renderAnteprima(format: string, content: string) {
+/** `fit` re-centres the Mappa: only on load and when switching to it, so a Ricarica keeps zoom and pan. */
+async function renderAnteprima(format: string, content: string, fit = false) {
   const token = ++renderToken;
   if (format === "markdown") {
-    renderMarkdown(anteprimaTesto, content, folder);
+    if (vistaMarkdown() === "mappa") await vistaMappa.render(content, fit);
+    else renderMarkdown(anteprimaTesto, content, folder, aspetto);
     postToHost({ type: "renderState", ok: true });
     return;
   }
@@ -136,9 +161,10 @@ async function renderAnteprima(format: string, content: string) {
 }
 
 window.hydragram = {
-  load({ format: documentFormat, content, layout, folder: documentFolder, aspetto: documentAspetto }) {
+  load({ format: documentFormat, content, layout, folder: documentFolder, aspetto: documentAspetto, soloAnteprima: settings }) {
     format = documentFormat;
     folder = documentFolder;
+    soloAnteprima = { ...settings };
     aspetto = documentAspetto;
     document.body.dataset.layout = layout;
     document.body.dataset.aspetto = aspetto;
@@ -150,6 +176,7 @@ window.hydragram = {
     document.body.replaceChildren();
     anteprima.replaceChildren();
     anteprimaTesto.replaceChildren();
+    vistaMappa.reset();
     delete anteprima.dataset.state;
     vista.reset();
     renderToken++;
@@ -203,9 +230,10 @@ window.hydragram = {
         }),
       ],
     });
-    const preview = format === "markdown" ? [anteprimaTesto] : renderers[format] ? [anteprima] : [];
+    const preview = format === "markdown" ? [anteprimaTesto, mappaEl] : renderers[format] ? [anteprima] : [];
+    applySoloAnteprima();
     document.body.append(sorgente, ...preview);
-    renderAnteprima(format, content);
+    renderAnteprima(format, content, true);
     postRenderOptions(content);
   },
   reload({ content, changedLines }) {
@@ -234,6 +262,7 @@ window.hydragram = {
     document.body.dataset.aspetto = aspetto;
     canvas?.setAspetto(aspetto);
     if (!editor) return;
+    if (format === "markdown") applySoloAnteprima();
     editor.dispatch({ effects: tema.reconfigure(temaSorgente(aspetto)) });
     renderAnteprima(format, editor.state.doc.toString());
   },
@@ -249,6 +278,15 @@ window.hydragram = {
   setRenderOption({ id, value }) {
     if (canvas && id === "griglia") return canvas.setGriglia(value === true);
     if (!editor) return;
+    if (format === "markdown" && soloAnteprimaIds.includes(id)) {
+      const before = vistaMarkdown();
+      soloAnteprima[id] = String(value);
+      applySoloAnteprima();
+      const content = editor.state.doc.toString();
+      if (vistaMarkdown() !== before) renderAnteprima(format, content, true);
+      postRenderOptions(content);
+      return;
+    }
     const result = directives[format]?.set(editor.state.doc.toString(), id, value);
     if (!result) return;
     editor.dispatch({

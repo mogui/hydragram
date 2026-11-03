@@ -44,7 +44,7 @@ final class MainMenuTests: XCTestCase {
         else { return XCTFail("manca il sottomenu Mermaid") }
         XCTAssertTrue(mermaid.contains(.submenu("Tema", RenderOption.mermaidTema.values.map { .command(.renderOption(.mermaidTema, $0)) })))
         let formati = items.compactMap { if case .submenu(let title, _) = $0 { title } else { nil } }
-        XCTAssertEqual(formati, ["Excalidraw", "PlantUML", "Mermaid", "D2", "Graphviz DOT"])
+        XCTAssertEqual(formati, ["Excalidraw", "PlantUML", "Mermaid", "D2", "Graphviz DOT", "Markdown"])
     }
 
     func testSetAsDefaultAppIsInTheAppMenuWithoutShortcut() {

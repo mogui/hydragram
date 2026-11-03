@@ -29,6 +29,7 @@
     "@vscode/markdown-it-katex": "^1.1.2",
     "codemirror": "^6.0.2",
     "dompurify": "^3.4.17",
+    "github-markdown-css": "^5.9.0",
     "highlight.js": "^11.12.0",
     "katex": "^0.16.47",
     "markdown-it": "^14.3.3",
@@ -36,6 +37,8 @@
     "markdown-it-front-matter": "^0.2.4",
     "markdown-it-github-alerts": "^1.0.1",
     "markdown-it-task-lists": "^2.1.1",
+    "markmap-lib": "^0.18.12",
+    "markmap-view": "^0.18.12",
     "mermaid": "^12.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

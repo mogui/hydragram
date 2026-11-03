@@ -4,9 +4,24 @@ import Foundation
 public enum HostCall {
     /// `content` is `nil` for a Documento without Sorgente (not text); `fileURL` is `nil` for a Documento without a file.
     /// The page gets the file's folder, on which relative links and images resolve.
-    public static func load(format: Format, content: String?, layout: Layout, fileURL: URL?, aspetto: Aspetto) -> String {
+    public static func load(format: Format, content: String?, layout: Layout, fileURL: URL?, aspetto: Aspetto, soloAnteprima: SoloAnteprima = SoloAnteprima()) -> String {
+        struct Args: Encodable {
+            let format: String, content: String?, layout: String, folder: String?, aspetto: String, soloAnteprima: SoloAnteprima
+            enum CodingKeys: CodingKey { case format, content, layout, folder, aspetto, soloAnteprima }
+            // Explicit, so that `content` and `folder` arrive as `null` rather than missing.
+            func encode(to encoder: any Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                try container.encode(format, forKey: .format)
+                try container.encode(content, forKey: .content)
+                try container.encode(layout, forKey: .layout)
+                try container.encode(folder, forKey: .folder)
+                try container.encode(aspetto, forKey: .aspetto)
+                try container.encode(soloAnteprima, forKey: .soloAnteprima)
+            }
+        }
         let folder = fileURL?.deletingLastPathComponent().absoluteString
-        return "window.hydragram.load(\(jsonLiteral(["format": format.rawValue, "content": content, "layout": layout.rawValue, "folder": folder, "aspetto": aspetto.rawValue])));"
+        let args = Args(format: format.rawValue, content: content, layout: layout.rawValue, folder: folder, aspetto: aspetto.rawValue, soloAnteprima: soloAnteprima)
+        return "window.hydragram.load(\(jsonLiteral(args)));"
     }
 
     public static func setLayout(_ layout: Layout) -> String {
