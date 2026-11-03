@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 /** Opens the page with a stub host that records what the page posts to `webkit.messageHandlers.hydragram`. */
 async function openWithStubHost(page: Page) {
@@ -99,3 +100,16 @@ test("Cmd+Z after a Ricarica reports the previous content", async ({ page }) => 
 
   await expect.poll(() => sentToHost(page)).toContainEqual({ type: "contentChanged", content: "graph TD\nAlpha-->Beta" });
 });
+const templates = { mermaid: "template.mmd", markdown: "template.md", excalidraw: "template.excalidraw" };
+
+for (const [format, file] of Object.entries(templates)) {
+  test(`the ${format} template of Cmd+N opens and renders without error`, async ({ page }) => {
+    const content = readFileSync(new URL(`../../Resources/templates/${file}`, import.meta.url), "utf8");
+    await openWithStubHost(page);
+    await load(page, format, content);
+
+    await expect.poll(() => sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
+    expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ ok: false }));
+    if (format === "mermaid") await expect(anteprima(page).locator("svg")).toContainText("Fine");
+  });
+}

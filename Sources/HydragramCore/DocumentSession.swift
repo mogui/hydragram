@@ -31,15 +31,19 @@ public final class DocumentSession {
     public var onReload: ((Reload) -> Void)?
 
     private var diskContent: String
-    private let watcher: any FileWatcher
+    private var watcher: (any FileWatcher)?
     private let clock: any SessionClock
     private var pendingReload: (any SessionTimer)?
 
-    public init(content: String, watcher: any FileWatcher, clock: any SessionClock) {
+    public init(content: String, clock: any SessionClock) {
         self.content = content
         diskContent = content
-        self.watcher = watcher
         self.clock = clock
+    }
+
+    /// Follows the file through `watcher`, replacing the previous one (a Documento without a file has none).
+    public func watch(_ watcher: any FileWatcher) {
+        self.watcher = watcher
         watcher.start { [weak self] data in self?.fileChanged(data) }
     }
 

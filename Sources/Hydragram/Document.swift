@@ -8,6 +8,20 @@ final class Document: NSDocument {
     private(set) var session: DocumentSession?
     private var originalData = Data()
 
+    /// A Documento without a file, started from a template.
+    convenience init(untitled opened: OpenedDocument) {
+        self.init()
+        fileType = "public.data"
+        format = opened.format
+        session = opened.sorgente.map { DocumentSession(content: $0, clock: DispatchClock()) }
+    }
+
+    override func defaultDraftName() -> String { "Senza titolo" }
+
+    override func fileNameExtension(forType typeName: String, saveOperation: NSDocument.SaveOperationType) -> String? {
+        MainActor.assumeIsolated { format.primaryExtension }
+    }
+
     override func makeWindowControllers() {
         addWindowController(DocumentWindowController(document: self))
     }
@@ -18,9 +32,8 @@ final class Document: NSDocument {
         // Documents are read on the main thread (canConcurrentlyReadDocuments is false).
         MainActor.assumeIsolated {
             format = opened.format
-            session = opened.sorgente.map {
-                DocumentSession(content: $0, watcher: DirectoryWatcher(fileURL: url), clock: DispatchClock())
-            }
+            session = opened.sorgente.map { DocumentSession(content: $0, clock: DispatchClock()) }
+            session?.watch(DirectoryWatcher(fileURL: url))
             originalData = data
         }
     }
@@ -35,7 +48,10 @@ final class Document: NSDocument {
     ) {
         super.save(to: url, ofType: typeName, for: saveOperation) { error in
             if error == nil, saveOperation != .autosaveElsewhereOperation, saveOperation != .saveToOperation {
-                MainActor.assumeIsolated { self.session?.saved() }
+                MainActor.assumeIsolated {
+                    self.session?.saved()
+                    if saveOperation == .saveAsOperation { self.session?.watch(DirectoryWatcher(fileURL: url)) }
+                }
             }
             completionHandler(error)
         }

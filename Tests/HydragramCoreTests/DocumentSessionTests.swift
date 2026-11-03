@@ -42,7 +42,8 @@ final class DocumentSessionTests: XCTestCase {
     private var reloads: [Reload] = []
 
     private func session(_ content: String) -> DocumentSession {
-        let session = DocumentSession(content: content, watcher: watcher, clock: clock)
+        let session = DocumentSession(content: content, clock: clock)
+        session.watch(watcher)
         session.onReload = { [unowned self] in reloads.append($0) }
         return session
     }
