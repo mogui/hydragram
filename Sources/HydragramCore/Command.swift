@@ -1,7 +1,7 @@
 /// Command registry: the single list that feeds the Palette comandi and the native menu.
 public enum Command: CaseIterable, Sendable {
     case layoutAnteprima, layoutAffiancato, layoutSorgente, layoutSuccessivo
-    case salva, nuovoDocumento, apri, mostraNelFinder, copiaPercorso, rimuoviDaiFileRecenti
+    case salva, ricaricaDaDisco, nuovoDocumento, apri, mostraNelFinder, copiaPercorso, rimuoviDaiFileRecenti
 }
 
 extension Command {
@@ -13,6 +13,7 @@ extension Command {
         case .layoutSorgente: "Layout: Solo Sorgente"
         case .layoutSuccessivo: "Layout: Successivo"
         case .salva: "Salva"
+        case .ricaricaDaDisco: "Ricarica da disco"
         case .nuovoDocumento: "Nuovo Documento..."
         case .apri: "Apri..."
         case .mostraNelFinder: "Mostra nel Finder"
