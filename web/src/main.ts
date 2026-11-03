@@ -71,6 +71,8 @@ let editor: EditorView | undefined;
 /** The Excalidraw canvas of a Documento Excalidraw. */
 let canvas: Canvas | undefined;
 let canvasToken = 0;
+/** The Libreria given by the host, for the canvas being mounted. */
+let libreria: unknown[] = [];
 let format = "";
 let aspetto: Aspetto = "chiaro";
 /** Light or dark theme of the Sorgente, swapped when the Aspetto changes. */
@@ -161,7 +163,8 @@ async function renderAnteprima(format: string, content: string, fit = false) {
 }
 
 window.hydragram = {
-  load({ format: documentFormat, content, layout, folder: documentFolder, aspetto: documentAspetto, soloAnteprima: settings }) {
+  load({ format: documentFormat, content, layout, folder: documentFolder, aspetto: documentAspetto, soloAnteprima: settings, libreria: items }) {
+    libreria = items ?? [];
     format = documentFormat;
     folder = documentFolder;
     soloAnteprima = { ...settings };
@@ -190,9 +193,13 @@ window.hydragram = {
       document.body.append(container);
       import("./excalidraw")
         .then(({ openCanvas }) =>
-          openCanvas(container, content, aspetto, {
+          openCanvas(container, content, aspetto, libreria, {
             onSceneChanged: () => postToHost({ type: "sceneChanged" }),
             onGriglia: (griglia) => postToHost({ type: "renderOptions", values: { griglia }, disabled: {} }),
+            onLibreriaChanged: (items) => {
+              libreria = items;
+              postToHost({ type: "libreriaChanged", items });
+            },
             onSelezione: (elementi) => postToHost({ type: "selezione", elementi }),
           }),
         )
@@ -319,6 +326,10 @@ window.hydragram = {
       annotations: isolateHistory.of("full"),
       userEvent: "input.renderOption",
     });
+  },
+  setLibreria(items) {
+    libreria = items;
+    canvas?.setLibreria(items);
   },
   save() {
     if (!canvas) return Promise.reject(new Error("Nessun canvas Excalidraw"));

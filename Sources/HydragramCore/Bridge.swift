@@ -24,6 +24,8 @@ public enum PageMessage: Equatable, Sendable {
     case sceneChanged
     /// The file cannot be opened (an Excalidraw file without a valid scene): shown in the error banner.
     case openError(String)
+    /// The Libreria as edited in a Documento Excalidraw: its v2 library items, as JSON.
+    case libreriaChanged(Data)
     /// How many Excalidraw elements are selected: "Solo selezione" is offered only when there are some.
     case selezioneExcalidraw(Int)
 
@@ -56,6 +58,9 @@ public enum PageMessage: Equatable, Sendable {
         case "openError":
             guard let message = dict["message"] as? String else { return nil }
             self = .openError(message)
+        case "libreriaChanged":
+            guard let items = dict["items"] as? [Any], let json = try? JSONSerialization.data(withJSONObject: items) else { return nil }
+            self = .libreriaChanged(json)
         case "selezione":
             guard let elementi = dict["elementi"] as? Int else { return nil }
             self = .selezioneExcalidraw(elementi)

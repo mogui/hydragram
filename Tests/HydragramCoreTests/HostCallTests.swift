@@ -97,3 +97,25 @@ extension HostCallTests {
         XCTAssertEqual(arg?["soloAnteprima"] as? [String: String], ["vista": "Mappa"])
     }
 }
+
+extension HostCallTests {
+    private var item: [String: Any] { ["id": "a", "status": "unpublished", "created": 1, "elements": [["id": "r", "type": "text", "text": "</script> \u{2028}"]]] }
+
+    func testLoadDeliversTheLibreria() {
+        let arg = loadArgument(of: HostCall.load(format: .excalidraw, content: "e30=", layout: .affiancato, fileURL: nil, aspetto: .chiaro, libreria: [item]))
+        let libreria = arg?["libreria"] as? [[String: Any]]
+        XCTAssertEqual(libreria?.first?["id"] as? String, "a")
+        XCTAssertEqual(((libreria?.first?["elements"] as? [[String: Any]])?.first?["text"]) as? String, "</script> \u{2028}")
+    }
+
+    func testSetLibreriaDeliversTheItemsToThePage() {
+        let context = JSContext()!
+        context.evaluateScript("var window = { hydragram: { setLibreria: function (a) { window.received = a; } } };")
+        let script = HostCall.setLibreria([item])
+        context.evaluateScript(script)
+        XCTAssertNil(context.exception)
+        XCTAssertEqual(context.evaluateScript("window.received[0].elements[0].text").toString(), "</script> \u{2028}")
+        XCTAssertFalse(script.contains("</script>"))
+        XCTAssertFalse(script.contains("\u{2028}"))
+    }
+}

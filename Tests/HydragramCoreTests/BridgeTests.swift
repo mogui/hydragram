@@ -79,3 +79,12 @@ extension BridgeTests {
         XCTAssertEqual(PageMessage(body: ["type": "selezione", "elementi": 0]), .selezioneExcalidraw(0))
     }
 }
+
+extension BridgeTests {
+    func testPageReportsTheLibreriaEditedInTheDocumento() throws {
+        let items: [[String: Any]] = [["id": "a", "status": "unpublished", "created": 1, "elements": []]]
+        guard case .libreriaChanged(let json) = PageMessage(body: ["type": "libreriaChanged", "items": items]) else { return XCTFail() }
+        let decoded = try JSONSerialization.jsonObject(with: json) as? [[String: Any]]
+        XCTAssertEqual(decoded?.first?["id"] as? String, "a")
+    }
+}

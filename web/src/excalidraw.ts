@@ -8,7 +8,7 @@ import {
   serializeAsJSON,
 } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { AppState, ExcalidrawImperativeAPI, LibraryItems } from "@excalidraw/excalidraw/types";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { Aspetto, ExportArgs } from "./bridge";
@@ -30,6 +30,8 @@ export interface Canvas {
   reload(content: string): Promise<void>;
   setAspetto(aspetto: Aspetto): void;
   setGriglia(on: boolean): void;
+  /** Replaces the Libreria (changed in another Documento), without reporting it back. */
+  setLibreria(items: unknown[]): void;
   destroy(): void;
 }
 
@@ -37,6 +39,8 @@ interface Callbacks {
   /** The scene changed (elements or a saved option): not on selection, zoom or scroll. */
   onSceneChanged(): void;
   onGriglia(on: boolean): void;
+  /** The user changed the Libreria: the whole Libreria, as v2 library items. */
+  onLibreriaChanged(items: unknown[]): void;
   /** How many elements are selected, on every change of that number. */
   onSelezione(elementi: number): void;
 }
@@ -73,7 +77,13 @@ async function scene(content: string) {
 }
 
 /** Mounts the Excalidraw canvas on the file's scene; rejects when the file holds no valid scene. */
-export async function openCanvas(container: HTMLElement, content: string, aspetto: Aspetto, callbacks: Callbacks): Promise<Canvas> {
+export async function openCanvas(
+  container: HTMLElement,
+  content: string,
+  aspetto: Aspetto,
+  libreria: unknown[],
+  callbacks: Callbacks,
+): Promise<Canvas> {
   let draw = () => {};
   const { variant, elements, appState, files } = await scene(content);
   // Image variants are rewritten with the export settings embedded in the file, whatever the app's Aspetto.
@@ -88,6 +98,8 @@ export async function openCanvas(container: HTMLElement, content: string, aspett
   let current = aspetto;
   let sceneVersion = getSceneVersion(elements);
   let griglia = appState.gridModeEnabled;
+  /** Set while the Libreria given by the host applies: Excalidraw normalises its items, that echo is not a user change. */
+  let applyingLibreria = 0;
   let selezione = 0;
   /** Set while a Ricarica applies: its own onChange is not a modification. */
   let reloading = false;
@@ -100,6 +112,9 @@ export async function openCanvas(container: HTMLElement, content: string, aspett
           theme: theme(current),
           langCode: "it-IT",
           UIOptions: { canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false } },
+          onLibraryChange: (items) => {
+            if (!applyingLibreria) callbacks.onLibreriaChanged(JSON.parse(JSON.stringify(items)));
+          },
           onChange: (sceneElements, state) => {
             const version = getSceneVersion(sceneElements);
             const changed = version !== sceneVersion || state.gridModeEnabled !== griglia;
@@ -115,6 +130,12 @@ export async function openCanvas(container: HTMLElement, content: string, aspett
     draw();
   });
   callbacks.onGriglia(appState.gridModeEnabled);
+  const setLibreria = async (items: unknown[]) => {
+    applyingLibreria++;
+    await api.updateLibrary({ libraryItems: items as LibraryItems, merge: false }).catch(() => undefined);
+    setTimeout(() => applyingLibreria--);
+  };
+  await setLibreria(libreria);
 
   return {
     async save() {
@@ -157,6 +178,7 @@ export async function openCanvas(container: HTMLElement, content: string, aspett
     setGriglia(on) {
       api.updateScene({ appState: { gridModeEnabled: on }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     },
+    setLibreria: (items) => void setLibreria(items),
     destroy: () => root.unmount(),
   };
 }
