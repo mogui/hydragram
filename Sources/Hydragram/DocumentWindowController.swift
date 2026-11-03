@@ -159,7 +159,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let document = hydragramDocument else { return }
-        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout))
+        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -170,6 +170,18 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             document.syncModificheNonSalvate()
         case .renderState(let state):
             status.show(state)
+        case .openLink(.web(let url)):
+            NSWorkspace.shared.open(url)
+        case .openLink(.file(let url)):
+            switch LinkDestination(fileURL: url) {
+            case .documento:
+                NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+                    if let error { NSApp.presentError(error) }
+                }
+            // The Libreria import does not exist yet (#19): until then the library opens with its default app.
+            case .libreria, .appPredefinita:
+                NSWorkspace.shared.open(url)
+            }
         case nil:
             break
         }

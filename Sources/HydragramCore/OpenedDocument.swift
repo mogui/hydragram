@@ -23,3 +23,23 @@ public struct UnsupportedFormat: LocalizedError, Equatable {
         return ext.isEmpty ? "Hydragram non apre file senza estensione." : "Hydragram non apre file .\(ext)."
     }
 }
+
+/// Where a local file linked from a Documento opens.
+public enum LinkDestination: Equatable, Sendable {
+    /// A file of a Formato: opened as a Documento.
+    case documento
+    /// An Excalidraw library: its elements go to the Libreria.
+    case libreria
+    /// Any other file: opened with its default macOS app.
+    case appPredefinita
+
+    public init(fileURL: URL) {
+        if Format(fileName: fileURL.lastPathComponent) != nil {
+            self = .documento
+        } else if fileURL.pathExtension.lowercased() == "excalidrawlib" {
+            self = .libreria
+        } else {
+            self = .appPredefinita
+        }
+    }
+}

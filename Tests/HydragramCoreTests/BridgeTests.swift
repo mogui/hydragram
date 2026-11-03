@@ -27,3 +27,23 @@ extension BridgeTests {
         XCTAssertNil(PageMessage(body: "not a dictionary"))
     }
 }
+
+extension BridgeTests {
+    func testPageAsksToOpenAWebLink() {
+        XCTAssertEqual(
+            PageMessage(body: ["type": "openLink", "kind": "web", "url": "https://example.com/pagina"]),
+            .openLink(.web(URL(string: "https://example.com/pagina")!))
+        )
+    }
+
+    func testPageAsksToOpenALocalFile() {
+        XCTAssertEqual(
+            PageMessage(body: ["type": "openLink", "kind": "file", "url": "file:///tmp/docs/file%20uno.pdf"]),
+            .openLink(.file(URL(fileURLWithPath: "/tmp/docs/file uno.pdf")))
+        )
+    }
+
+    func testLocalLinkThatIsNotAFileURLIsIgnored() {
+        XCTAssertNil(PageMessage(body: ["type": "openLink", "kind": "file", "url": "https://example.com"]))
+    }
+}

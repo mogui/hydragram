@@ -13,10 +13,10 @@ async function openWithStubHost(page: Page) {
 
 const sentToHost = (page: Page) => page.evaluate(() => (window as any).sentToHost);
 
-const load = (page: Page, format: string, content: string | null, layout = "affiancato") =>
+const load = (page: Page, format: string, content: string | null, layout = "affiancato", folder: string | null = null) =>
   page.evaluate(
-    ([format, content, layout]) => (window as any).hydragram.load({ format, content, layout }),
-    [format, content, layout] as const,
+    ([format, content, layout, folder]) => (window as any).hydragram.load({ format, content, layout, folder }),
+    [format, content, layout, folder] as const,
   );
 
 const setLayout = (page: Page, layout: string) =>
@@ -448,4 +448,126 @@ test("a D2 Documento loads the D2 WASM and reports a successful render only once
   await expect.poll(() => sentToHost(page), { timeout: 15_000 }).toContainEqual({ type: "renderState", ok: true });
   expect(await page.evaluate(() => (window as any).okWithoutSvg)).toBe(false);
   expect(requests.filter((url) => url.endsWith(".wasm") && d2Asset.test(url))).toHaveLength(1);
+});
+
+test("diagram blocks in a Markdown Sorgente render inline and a broken block shows its own error while the others render", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(
+    page,
+    "markdown",
+    [
+      "# Diagrammi",
+      "```mermaid\ngraph TD\nAlfa-->Beta\n```",
+      "```plantuml\n@startuml\nAlice -> Bob : ciao\n@enduml\n```",
+      "```dot\ndigraph { Uno -> Due }\n```",
+      "```d2\nSu -> Giu\n```",
+      "```mermaid\ngraph TD\nA-->\n```",
+    ].join("\n\n"),
+  );
+
+  const testo = anteprima(page);
+  await expect(testo.locator("svg").filter({ hasText: "Beta" })).toHaveCount(1);
+  await expect(testo.locator("svg").filter({ hasText: "Bob" })).toHaveCount(1);
+  await expect(testo.locator("svg").filter({ hasText: "Due" })).toHaveCount(1);
+  await expect(testo.locator("svg").filter({ hasText: "Giu" }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(testo.getByText(/^Riga 24: /)).toHaveCount(1);
+  expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ ok: false }));
+});
+
+test("a Markdown Sorgente without a D2 block never loads the D2 renderer", async ({ page }) => {
+  const richieste: string[] = [];
+  page.on("request", (request) => richieste.push(request.url()));
+  await openWithStubHost(page);
+  await load(page, "markdown", "```mermaid\ngraph TD\nAlfa-->Beta\n```\n\n```dot\ndigraph { Uno -> Due }\n```");
+
+  await expect(anteprima(page).locator("svg").filter({ hasText: "Due" })).toHaveCount(1);
+  await expect(anteprima(page).locator("svg").filter({ hasText: "Beta" })).toHaveCount(1);
+  expect(richieste.filter((url) => /\/d2-[^/]*\.(js|wasm)$/.test(url))).toEqual([]);
+});
+
+test("links in the Anteprima testo are posted to the host as web or file links, anchors stay in the page", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(
+    page,
+    "markdown",
+    "[sito](https://example.com/pagina) [diagramma](altro.mmd#sezione) [pdf](sub/file%20uno.pdf) [nota](#fine)\n\n## Fine",
+    "affiancato",
+    "file:///tmp/docs/",
+  );
+
+  const testo = anteprima(page);
+  for (const name of ["sito", "diagramma", "pdf", "nota"]) await testo.getByRole("link", { name }).click();
+
+  const links = (await sentToHost(page)).filter((m: any) => m.type === "openLink");
+  expect(links).toEqual([
+    { type: "openLink", kind: "web", url: "https://example.com/pagina" },
+    { type: "openLink", kind: "file", url: "file:///tmp/docs/altro.mmd" },
+    { type: "openLink", kind: "file", url: "file:///tmp/docs/sub/file%20uno.pdf" },
+  ]);
+  expect(page.url()).toMatch(/^http:\/\/localhost:\d+\/(#fine)?$/);
+});
+
+test("relative images load from the Documento's folder and remote images show their alt text without a network request", async ({ page }) => {
+  const richieste: string[] = [];
+  page.on("request", (request) => richieste.push(request.url()));
+  await openWithStubHost(page);
+  await load(
+    page,
+    "markdown",
+    '![logo](img/logo%20uno.png)\n\n<img src="../altro.svg" alt="html">\n\n![remoto](https://example.com/x.png)',
+    "affiancato",
+    "file:///tmp/docs/",
+  );
+
+  const testo = anteprima(page);
+  await expect(testo.getByRole("img", { name: "logo" })).toHaveAttribute("src", "app://file/tmp/docs/img/logo%20uno.png");
+  await expect(testo.getByRole("img", { name: "html" })).toHaveAttribute("src", "app://file/tmp/altro.svg");
+  await expect(testo.getByRole("img", { name: "remoto" })).toHaveCount(0);
+  await expect(testo).toContainText("remoto");
+  expect(richieste.filter((url) => url.includes("example.com"))).toEqual([]);
+});
+
+const paragrafi = Array.from({ length: 200 }, (_, i) => `Paragrafo ${i + 1}`).join("\n\n");
+
+/** Number of the first "Paragrafo N" visible at the top of `scroller`. */
+const primoParagrafoVisibile = (page: Page, scroller: string, righe: string) =>
+  page.evaluate(
+    ([scroller, righe]) => {
+      const top = document.querySelector(scroller)!.getBoundingClientRect().top;
+      const visibile = [...document.querySelectorAll(righe)].find(
+        (el) => el.getBoundingClientRect().bottom > top + 1 && /Paragrafo/.test(el.textContent ?? ""),
+      );
+      return Number(visibile?.textContent?.match(/\d+/)?.[0]);
+    },
+    [scroller, righe] as const,
+  );
+
+test("scrolling the Sorgente in Affiancato scrolls the Anteprima testo to the same Markdown line", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", paragrafi);
+  await expect(anteprima(page)).toContainText("Paragrafo 200");
+
+  await page.locator(".cm-scroller").evaluate((el) => (el.scrollTop = el.scrollHeight * 0.6));
+
+  await expect
+    .poll(async () => {
+      const riga = await primoParagrafoVisibile(page, ".cm-scroller", ".cm-line");
+      return Math.abs((await primoParagrafoVisibile(page, ".anteprima-testo", ".anteprima-testo p")) - riga);
+    })
+    .toBeLessThanOrEqual(2);
+});
+
+test("scrolling the Anteprima testo in Affiancato scrolls the Sorgente to the same Markdown line", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", paragrafi);
+  await expect(anteprima(page)).toContainText("Paragrafo 200");
+
+  await anteprima(page).evaluate((el) => (el.scrollTop = el.scrollHeight * 0.3));
+
+  await expect
+    .poll(async () => {
+      const riga = await primoParagrafoVisibile(page, ".anteprima-testo", ".anteprima-testo p");
+      return Math.abs((await primoParagrafoVisibile(page, ".cm-scroller", ".cm-line")) - riga);
+    })
+    .toBeLessThanOrEqual(2);
 });
