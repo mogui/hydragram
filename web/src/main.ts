@@ -1,10 +1,12 @@
 import { isolateHistory } from "@codemirror/commands";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { Annotation, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
 import { postToHost } from "./bridge";
+import { renderMarkdown } from "./markdown";
 import { mermaidLanguage } from "./mermaid-language";
 import { renderers } from "./renderers";
 import { zoomPan } from "./zoom-pan";
@@ -16,6 +18,9 @@ const anteprima = document.createElement("div");
 anteprima.className = "anteprima";
 anteprima.dataset.testid = "anteprima";
 const vista = zoomPan(anteprima);
+const anteprimaTesto = document.createElement("div");
+anteprimaTesto.className = "anteprima-testo";
+anteprimaTesto.dataset.testid = "anteprima";
 
 let editor: EditorView | undefined;
 let renderToken = 0;
@@ -51,6 +56,11 @@ function markError(error: { line: number; message: string } | undefined) {
 
 async function renderAnteprima(format: string, content: string) {
   const token = ++renderToken;
+  if (format === "markdown") {
+    anteprimaTesto.innerHTML = renderMarkdown(content);
+    postToHost({ type: "renderState", ok: true });
+    return;
+  }
   const renderer = renderers[format];
   if (!renderer) {
     postToHost({ type: "renderState", ok: true });
@@ -78,6 +88,7 @@ window.hydragram = {
     editor = undefined;
     document.body.replaceChildren();
     anteprima.replaceChildren();
+    anteprimaTesto.replaceChildren();
     delete anteprima.dataset.state;
     vista.reset();
     renderToken++;
@@ -92,6 +103,7 @@ window.hydragram = {
         basicSetup,
         lintGutter(),
         format === "mermaid" ? [mermaidLanguage, syntaxHighlighting(defaultHighlightStyle)] : [],
+        format === "markdown" ? [markdown({ base: markdownLanguage }), syntaxHighlighting(defaultHighlightStyle)] : [],
         righeCambiate,
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
@@ -103,7 +115,8 @@ window.hydragram = {
         }),
       ],
     });
-    document.body.append(sorgente, ...(renderers[format] ? [anteprima] : []));
+    const preview = format === "markdown" ? [anteprimaTesto] : renderers[format] ? [anteprima] : [];
+    document.body.append(sorgente, ...preview);
     renderAnteprima(format, content);
   },
   reload({ content, changedLines }) {

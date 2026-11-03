@@ -234,3 +234,84 @@ test("a Ricarica after zooming keeps the zoom and pan of the Anteprima", async (
   expect(after.y).toBeCloseTo(zoomed.y, 0);
   expect(after.width).toBeCloseTo(zoomed.width, -1);
 });
+
+test("a Markdown Sorgente renders GFM tables, task lists, strikethrough and autolinks in the Anteprima testo", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "| A | B |\n|---|---|\n| uno | due |\n\n- [x] fatto\n- [ ] da fare\n\n~~vecchio~~ https://example.com");
+
+  const testo = anteprima(page);
+  await expect(testo.getByRole("table").getByRole("cell", { name: "due" })).toBeVisible();
+  await expect(testo.getByRole("checkbox")).toHaveCount(2);
+  await expect(testo.getByRole("checkbox").first()).toBeChecked();
+  await expect(testo.locator("s, del")).toHaveText("vecchio");
+  await expect(testo.getByRole("link", { name: "https://example.com" })).toHaveAttribute("href", "https://example.com");
+  expect(await sentToHost(page)).toContainEqual({ type: "renderState", ok: true });
+});
+
+test("a Markdown Sorgente renders footnotes and GitHub callouts in the Anteprima testo", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "Testo con nota[^1].\n\n> [!WARNING]\n> Attenzione qui.\n\n[^1]: La nota.");
+
+  const testo = anteprima(page);
+  await expect(testo.getByRole("link", { name: "1" })).toHaveAttribute("href", /^#fn/);
+  await expect(testo.getByText("La nota.")).toBeVisible();
+  await expect(testo.locator(".markdown-alert-warning")).toContainText("Warning");
+  await expect(testo.locator(".markdown-alert-warning")).toContainText("Attenzione qui.");
+});
+
+test("a Markdown Sorgente renders inline and display math with KaTeX", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "Energia $E=mc^2$.\n\n$$\n\\frac{a}{b}\n$$");
+
+  const testo = anteprima(page);
+  await expect(testo.locator(".katex")).toHaveCount(2);
+  await expect(testo.locator(".katex-display .mfrac")).toHaveCount(1);
+  await expect(testo).not.toContainText("$");
+});
+
+test("the YAML frontmatter of a Markdown Sorgente is hidden in the Anteprima testo", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "---\ntitle: Segreto\ntags: [a]\n---\n# Visibile");
+
+  await expect(anteprima(page).getByRole("heading", { name: "Visibile" })).toBeVisible();
+  await expect(anteprima(page)).not.toContainText("Segreto");
+});
+
+test("a fenced code block in a Markdown Sorgente is highlighted with highlight.js", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "```js\nconst x = 1;\n```");
+
+  const codice = anteprima(page).locator("pre code");
+  await expect(codice).toHaveText("const x = 1;");
+  await expect(codice.locator(".hljs-keyword")).toHaveText("const");
+});
+
+test("raw HTML in a Markdown Sorgente is kept but no script, event handler or javascript: link survives", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(
+    page,
+    "markdown",
+    '<details><summary>Apri</summary>dentro</details>\n\n<script>window.attacco = 1</script>\n\n<img src="x" onerror="window.attacco = 2">\n\n<a href="javascript:window.attacco = 3" onclick="window.attacco = 4">clic</a>\n\n[md](javascript:alert(1))',
+  );
+
+  const testo = anteprima(page);
+  await expect(testo.locator("details summary")).toHaveText("Apri");
+  await expect(testo.locator("script")).toHaveCount(0);
+  const handlers = await testo.evaluate((el) =>
+    [...el.querySelectorAll("*")].flatMap((n) => [...n.attributes].map((a) => a.name)).filter((name) => name.startsWith("on")),
+  );
+  expect(handlers).toEqual([]);
+  const hrefs = await testo.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
+  expect(hrefs.filter((href) => href.trim().toLowerCase().startsWith("javascript:"))).toEqual([]);
+  expect(await page.evaluate(() => (window as any).attacco)).toBeUndefined();
+});
+
+test("a Markdown Sorgente is syntax highlighted", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "# Titolo\n\nTesto.");
+
+  const titolo = sorgente(page).getByText("Titolo");
+  const testo = sorgente(page).getByText("Testo.");
+  const peso = (el: Element) => getComputedStyle(el).fontWeight;
+  await expect.poll(async () => (await titolo.evaluate(peso)) !== (await testo.evaluate(peso))).toBe(true);
+});
