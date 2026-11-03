@@ -193,6 +193,7 @@ window.hydragram = {
           openCanvas(container, content, aspetto, {
             onSceneChanged: () => postToHost({ type: "sceneChanged" }),
             onGriglia: (griglia) => postToHost({ type: "renderOptions", values: { griglia }, disabled: {} }),
+            onSelezione: (elementi) => postToHost({ type: "selezione", elementi }),
           }),
         )
         .then(
@@ -268,6 +269,7 @@ window.hydragram = {
   },
   // Renders the current Sorgente again, so zoom and pan of the Anteprima never matter.
   async export(args) {
+    if (canvas) return { data: await canvas.export(args) };
     const renderer = renderers[format];
     if (!editor || !renderer) return { error: { line: 1, message: "Nessuna Anteprima da esportare" } };
     const result = await renderer(editor.state.doc.toString(), {}, args.tema);

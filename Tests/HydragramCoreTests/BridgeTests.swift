@@ -73,4 +73,9 @@ extension BridgeTests {
             .openError("Nessuna scena Excalidraw valida nel file.")
         )
     }
+
+    func testCanvasReportsHowManyElementsAreSelected() {
+        XCTAssertEqual(PageMessage(body: ["type": "selezione", "elementi": 2]), .selezioneExcalidraw(2))
+        XCTAssertEqual(PageMessage(body: ["type": "selezione", "elementi": 0]), .selezioneExcalidraw(0))
+    }
 }

@@ -236,3 +236,71 @@ test("a Ricarica replaces the scene keeping zoom, is not a modification, and Cmd
   await expect.poll(() => sceneChanges(page)).toBeGreaterThan(0);
   expect(ids(JSON.parse((await save(page)).toString("utf8")))).toEqual(["prima"]);
 });
+
+/** Byte esportati by the page for the host, as `window.hydragram.export` resolves them. */
+async function exported(page: Page, args: object) {
+  const result = await page.evaluate(
+    (args) => (window as any).hydragram.export({ scala: 1, sfondoTrasparente: false, tema: "chiaro", incorporaScena: false, soloSelezione: false, ...args }),
+    args,
+  );
+  return Buffer.from(result.data, "base64");
+}
+
+const selections = async (page: Page) => (await sentToHost(page)).filter((m) => m.type === "selezione");
+
+for (const tipo of ["svg", "png"] as const) {
+  test(`${tipo.toUpperCase()} export with Incorpora scena reopens with the scene`, async ({ page }) => {
+    await openWithStubHost(page);
+    await load(page, scena([rettangolo("rettangolo-1"), rettangolo("rettangolo-2", 200)]));
+    await loaded(page);
+
+    const embedded = await exported(page, { tipo, incorporaScena: true });
+    await load(page, embedded);
+
+    // Reopened as the same image variant, so saving rewrites it with the scene.
+    const reopened = async () => {
+      const saved = await save(page).catch(() => undefined);
+      if (!saved) return undefined;
+      return ids(tipo === "svg" ? sceneOfSvg(saved.toString("utf8")) : sceneOfPng(saved));
+    };
+    await expect.poll(reopened).toEqual(["rettangolo-1", "rettangolo-2"]);
+  });
+}
+
+test("an export without Incorpora scena is a plain image without the scene", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, scena([rettangolo("rettangolo-1")]));
+  await loaded(page);
+
+  const svg = (await exported(page, { tipo: "svg" })).toString("utf8");
+  const png = await exported(page, { tipo: "png", scala: 2 });
+
+  expect(svg).toMatch(/^<svg/);
+  expect(() => sceneOfSvg(svg)).toThrow();
+  expect(png.subarray(0, 8)).toEqual(PNG_1X1.subarray(0, 8));
+  expect(() => sceneOfPng(png)).toThrow();
+});
+
+test("the page tells the host how many elements are selected, and Solo selezione exports only those", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, scena([{ ...rettangolo("scelto", 200), y: 200 }, { ...rettangolo("escluso", 500), y: 200 }]));
+  await loaded(page);
+  const canvas = page.locator(".excalidraw canvas.interactive");
+  const box = (await canvas.boundingBox())!;
+
+  await page.mouse.move(box.x + 150, box.y + 150);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 350, box.y + 300, { steps: 5 });
+  await page.mouse.up();
+
+  await expect.poll(async () => (await selections(page)).at(-1)).toEqual({ type: "selezione", elementi: 1 });
+  expect(await sceneChanges(page)).toBe(0);
+  const svg = (await exported(page, { tipo: "svg", incorporaScena: true, soloSelezione: true })).toString("utf8");
+  expect(ids(sceneOfSvg(svg))).toEqual(["scelto"]);
+  const tutto = (await exported(page, { tipo: "svg", incorporaScena: true })).toString("utf8");
+  expect(ids(sceneOfSvg(tutto))).toEqual(["scelto", "escluso"]);
+
+  await page.mouse.click(box.x + 700, box.y + 500);
+
+  await expect.poll(async () => (await selections(page)).at(-1)).toEqual({ type: "selezione", elementi: 0 });
+});

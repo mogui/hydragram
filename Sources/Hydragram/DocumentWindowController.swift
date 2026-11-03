@@ -16,6 +16,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private let layoutControl = NSSegmentedControl()
     private let status = StatusDot()
     private var renderState: RenderState?
+    /// Selected Excalidraw elements, as posted by the page: "Solo selezione" is offered only when there are some.
+    private var elementiSelezionati = 0
     private weak var exportItem: NSToolbarItem?
     private let renderOptionsDrawer: RenderOptionsDrawer
     private var renderOptions = RenderOptionsState()
@@ -301,10 +303,16 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         guard case .esporta(let tipo) = command, isAvailable(.esporta(tipo)), let window, let document = hydragramDocument else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [tipo == .png ? .png : .svg]
-        panel.nameFieldStringValue = tipo.nomeProposto(for: document.fileURL)
         if let folder = document.fileURL?.deletingLastPathComponent() { panel.directoryURL = folder }
-        let accessory = ExportAccessory(tipo: tipo, impostazioni: Self.impostazioniExport[tipo], tema: Self.impostazioniExport.tema)
+        let accessory = ExportAccessory(
+            tipo: tipo, impostazioni: Self.impostazioniExport[tipo], tema: Self.impostazioniExport.tema,
+            excalidraw: document.format == .excalidraw, selezione: elementiSelezionati > 0
+        )
         panel.accessoryView = accessory
+        panel.nameFieldStringValue = tipo.nomeProposto(for: document.fileURL, incorporaScena: document.format == .excalidraw && accessory.impostazioni.incorporaScena)
+        accessory.onIncorporaScena = { [weak panel] incorpora in
+            panel?.nameFieldStringValue = tipo.nomeProposto(for: document.fileURL, incorporaScena: incorpora)
+        }
         // NSSavePanel asks before overwriting an existing file.
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url else { return }
@@ -313,7 +321,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             Task { @MainActor in
                 guard let self else { return }
                 do {
-                    try await self.exportedData(tipo, accessory.impostazioni, tema: accessory.tema).write(to: url, options: .atomic)
+                    try await self.exportedData(tipo, accessory.impostazioni, tema: accessory.tema, soloSelezione: accessory.soloSelezione)
+                        .write(to: url, options: .atomic)
                 } catch {
                     self.presentError(error)
                 }
@@ -340,8 +349,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     }
 
     /// Byte esportati by the Pagina Documento, which renders the whole diagram again.
-    private func exportedData(_ tipo: TipoExport, _ impostazioni: ImpostazioniTipoExport, tema: Aspetto) async throws -> Data {
-        let result = try await webView.callAsyncJavaScript(HostCall.export(tipo, impostazioni, tema: tema), contentWorld: .page) as? [String: Any]
+    private func exportedData(_ tipo: TipoExport, _ impostazioni: ImpostazioniTipoExport, tema: Aspetto, soloSelezione: Bool = false) async throws -> Data {
+        let call = HostCall.export(tipo, impostazioni, tema: tema, soloSelezione: soloSelezione)
+        let result = try await webView.callAsyncJavaScript(call, contentWorld: .page) as? [String: Any]
         if let base64 = result?["data"] as? String, let data = Data(base64Encoded: base64) { return data }
         let line = (result?["error"] as? [String: Any])?["line"] as? Int ?? 1
         throw ExportError(message: "Correggi l'errore alla riga \(line)")
@@ -467,6 +477,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             guard let document = hydragramDocument else { return }
             document.session?.sceneEdited()
             document.syncModificheNonSalvate()
+        case .selezioneExcalidraw(let elementi):
+            elementiSelezionati = elementi
         case .openError(let error):
             hydragramDocument?.cannotOpen(error)
             banner.showOpeningError(error)
@@ -500,16 +512,27 @@ private struct ExportError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// Save panel accessory: scale (PNG only), transparent background, tema.
+/// Save panel accessory: scale (PNG only), transparent background, tema; for Excalidraw "Incorpora scena" and,
+/// with elements selected, "Solo selezione".
 private final class ExportAccessory: NSStackView {
     private static let scale = [1, 2, 3]
     private let scalePopUp = NSPopUpButton(frame: .zero, pullsDown: false)
     private let transparent = NSButton(checkboxWithTitle: "Sfondo trasparente", target: nil, action: nil)
     private let temaPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let incorporaScena = NSButton(checkboxWithTitle: "Incorpora scena", target: nil, action: nil)
+    private let soloSelezioneCheckbox = NSButton(checkboxWithTitle: "Solo selezione", target: nil, action: nil)
     private let tipo: TipoExport
+    private let excalidraw: Bool
+    private let selezione: Bool
+    private let incorporaScenaRicordata: Bool
+    /// The proposed file name follows "Incorpora scena".
+    var onIncorporaScena: (Bool) -> Void = { _ in }
 
-    init(tipo: TipoExport, impostazioni: ImpostazioniTipoExport, tema: Aspetto) {
+    init(tipo: TipoExport, impostazioni: ImpostazioniTipoExport, tema: Aspetto, excalidraw: Bool, selezione: Bool) {
         self.tipo = tipo
+        self.excalidraw = excalidraw
+        self.selezione = selezione
+        incorporaScenaRicordata = impostazioni.incorporaScena
         super.init(frame: .zero)
         orientation = .horizontal
         spacing = 16
@@ -526,14 +549,30 @@ private final class ExportAccessory: NSStackView {
         temaPopUp.selectItem(at: tema == .scuro ? 1 : 0)
         addArrangedSubview(NSTextField(labelWithString: "Tema:"))
         addArrangedSubview(temaPopUp)
+        guard excalidraw else { return }
+        incorporaScena.state = impostazioni.incorporaScena ? .on : .off
+        incorporaScena.target = self
+        incorporaScena.action = #selector(incorporaScenaChanged(_:))
+        addArrangedSubview(incorporaScena)
+        if selezione { addArrangedSubview(soloSelezioneCheckbox) }
+    }
+
+    @objc private func incorporaScenaChanged(_ sender: NSButton) {
+        onIncorporaScena(sender.state == .on)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
     var impostazioni: ImpostazioniTipoExport {
-        ImpostazioniTipoExport(scala: tipo == .png ? Self.scale[max(scalePopUp.indexOfSelectedItem, 0)] : 1, sfondoTrasparente: transparent.state == .on)
+        ImpostazioniTipoExport(
+            scala: tipo == .png ? Self.scale[max(scalePopUp.indexOfSelectedItem, 0)] : 1, sfondoTrasparente: transparent.state == .on,
+            // Other Formati keep the remembered value: the page ignores it outside Excalidraw.
+            incorporaScena: excalidraw ? incorporaScena.state == .on : incorporaScenaRicordata
+        )
     }
+
+    var soloSelezione: Bool { selezione && soloSelezioneCheckbox.state == .on }
 
     var tema: Aspetto { temaPopUp.indexOfSelectedItem == 1 ? .scuro : .chiaro }
 }
