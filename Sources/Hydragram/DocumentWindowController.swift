@@ -17,6 +17,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private var renderOptions = RenderOptionsState()
     private let banner = BannerView()
     private var layout: Layout = .affiancato
+    /// Kept in the Memoria per file; a Documento without a file keeps them while its window is open.
+    private var soloAnteprima = SoloAnteprima()
     private var palette: PalettePanel?
     /// Excalidraw and Documenti without Sorgente have no Layout.
     private let hasLayout: Bool
@@ -56,7 +58,10 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         window.center()
         super.init(window: window)
 
-        if let url = document.fileURL { layout = Self.memoria.layout(for: url) }
+        if let url = document.fileURL {
+            layout = Self.memoria.layout(for: url)
+            soloAnteprima = Self.memoria.soloAnteprima(for: url)
+        }
         setUpChrome(for: document)
         renderOptionsDrawer.onChange = { [weak self] option, value in self?.write(option, value) }
 
@@ -94,6 +99,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private func setUpChrome(for document: Document) {
         pill.show(format: document.format, fileURL: document.fileURL)
         pill.onClick = { [weak self] in self?.showPalette(nil) }
+        pill.showSoloAnteprima(soloAnteprima.count)
 
         layoutControl.segmentCount = Self.segments.count
         layoutControl.trackingMode = .selectOne
@@ -209,7 +215,13 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         write(option, value)
     }
 
+    /// Solo Anteprima settings are remembered here; the page redraws without touching the Sorgente. The rest is written in the Sorgente by the page.
     private func write(_ option: RenderOption, _ value: RenderOptionValue) {
+        if option.soloAnteprima {
+            soloAnteprima.set(option, value)
+            if let url = hydragramDocument?.fileURL { Self.memoria.setSoloAnteprima(soloAnteprima, for: url) }
+            pill.showSoloAnteprima(soloAnteprima.count)
+        }
         webView.evaluateJavaScript(HostCall.setRenderOption(option, value))
     }
 
@@ -314,7 +326,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let document = hydragramDocument else { return }
-        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL, aspetto: NSApp.aspetto))
+        webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL, aspetto: NSApp.aspetto, soloAnteprima: soloAnteprima))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -360,6 +372,7 @@ private final class TitlePill: NSStackView {
     private let nameLabel = NSTextField(labelWithString: "")
     private let folderLabel = NSTextField(labelWithString: "")
     private let modifiedLabel = NSTextField(labelWithString: "Modificato")
+    private let soloAnteprimaLabel = NSTextField(labelWithString: "")
 
     init() {
         super.init(frame: .zero)
@@ -374,11 +387,15 @@ private final class TitlePill: NSStackView {
         modifiedLabel.font = .systemFont(ofSize: 12)
         modifiedLabel.textColor = .secondaryLabelColor
         modifiedLabel.isHidden = true
+        soloAnteprimaLabel.font = .systemFont(ofSize: 12)
+        soloAnteprimaLabel.textColor = .secondaryLabelColor
+        soloAnteprimaLabel.toolTip = "Opzioni di render solo Anteprima attive: l'Anteprima differisce dal file"
+        soloAnteprimaLabel.isHidden = true
         for label in [nameLabel, folderLabel] {
             label.lineBreakMode = .byTruncatingMiddle
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
-        [formatLabel, nameLabel, folderLabel, modifiedLabel].forEach(addArrangedSubview)
+        [formatLabel, nameLabel, folderLabel, modifiedLabel, soloAnteprimaLabel].forEach(addArrangedSubview)
         widthAnchor.constraint(greaterThanOrEqualToConstant: 240).isActive = true
         widthAnchor.constraint(lessThanOrEqualToConstant: 520).isActive = true
     }
@@ -402,6 +419,12 @@ private final class TitlePill: NSStackView {
 
     func showModified(_ modified: Bool) {
         modifiedLabel.isHidden = !modified
+    }
+
+    /// `◐ n` while n Solo Anteprima settings are active.
+    func showSoloAnteprima(_ count: Int) {
+        soloAnteprimaLabel.stringValue = "◐ \(count)"
+        soloAnteprimaLabel.isHidden = count == 0
     }
 
     /// Amber in a Conflitto.

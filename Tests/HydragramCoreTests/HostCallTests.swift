@@ -88,3 +88,12 @@ extension HostCallTests {
         XCTAssertTrue(context.evaluateScript("window.received.value === true").toBool())
     }
 }
+
+extension HostCallTests {
+    func testLoadDeliversTheSoloAnteprimaSettingsOfTheFile() {
+        var soloAnteprima = SoloAnteprima()
+        soloAnteprima.set(.markdownAnteprima, .text("Mappa"))
+        let arg = loadArgument(of: HostCall.load(format: .markdown, content: "# A", layout: .affiancato, fileURL: nil, aspetto: .chiaro, soloAnteprima: soloAnteprima))
+        XCTAssertEqual(arg?["soloAnteprima"] as? [String: String], ["vista": "Mappa"])
+    }
+}

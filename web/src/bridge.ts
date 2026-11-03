@@ -19,6 +19,8 @@ export interface LoadArgs {
   /** `file://` URL of the Documento's folder, ending in `/`; `null` for a Documento without a file. */
   folder: string | null;
   aspetto: Aspetto;
+  /** Solo Anteprima settings of the file that differ from their default, by option id (Markdown `vista`, `temaMarkdown`). */
+  soloAnteprima: Record<string, string>;
 }
 
 /** Light or dark mode of the app, in which the Anteprima is drawn. */

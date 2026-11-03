@@ -1,3 +1,4 @@
+import { markdownDirectives } from "./markdown";
 import { mermaidDirectives } from "./mermaid";
 
 export type RenderOptionValue = string | boolean;
@@ -12,4 +13,5 @@ export interface Directives {
 
 export const directives: Partial<Record<string, Directives>> = {
   mermaid: mermaidDirectives,
+  markdown: markdownDirectives,
 };

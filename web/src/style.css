@@ -7,34 +7,55 @@ body { display: flex; }
 .anteprima > svg { flex: none; transform-origin: 0 0; }
 .anteprima[data-state="error"] > svg { opacity: .55; filter: grayscale(.6); }
 .riga-cambiata { background: rgba(255, 196, 0, 0.25); }
-body[data-layout="anteprima"] .sorgente, body[data-layout="sorgente"] .anteprima, body[data-layout="sorgente"] .anteprima-testo { display: none; }
-body[data-layout="anteprima"] .anteprima, body[data-layout="anteprima"] .anteprima-testo { border-left: 0; }
-.anteprima-testo { flex: 1; min-width: 0; height: 100%; overflow: auto; box-sizing: border-box; padding: 16px 32px; border-left: 1px solid #ddd; font: 15px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; color: #1f1f1f; }
-.markdown-alert { margin: 0 0 16px; padding: 4px 16px; border-left: 4px solid #8c8c8c; }
-.markdown-alert-title { display: flex; align-items: center; gap: 8px; margin: 8px 0 !important; font-weight: 600; }
-.markdown-alert-title svg { fill: currentColor; }
-.markdown-alert-note { border-color: #0969da; } .markdown-alert-note .markdown-alert-title { color: #0969da; }
-.markdown-alert-tip { border-color: #1a7f37; } .markdown-alert-tip .markdown-alert-title { color: #1a7f37; }
-.markdown-alert-important { border-color: #8250df; } .markdown-alert-important .markdown-alert-title { color: #8250df; }
-.markdown-alert-warning { border-color: #9a6700; } .markdown-alert-warning .markdown-alert-title { color: #9a6700; }
-.markdown-alert-caution { border-color: #cf222e; } .markdown-alert-caution .markdown-alert-title { color: #cf222e; }
+body[data-layout="anteprima"] .sorgente, body[data-layout="sorgente"] .anteprima, body[data-layout="sorgente"] .anteprima-testo, body[data-layout="sorgente"] .mappa { display: none; }
+body[data-layout="anteprima"] .anteprima, body[data-layout="anteprima"] .anteprima-testo, body[data-layout="anteprima"] .mappa { border-left: 0; }
+body[data-vista="mappa"] .anteprima-testo, body[data-vista="testo"] .mappa { display: none; }
+.mappa { flex: 1; min-width: 0; height: 100%; border-left: 1px solid #ddd; background: #fff; }
+.mappa > svg { width: 100%; height: 100%; display: block; }
+.anteprima-testo { flex: 1; min-width: 0; height: 100%; overflow: auto; box-sizing: border-box; padding: 16px 32px; border-left: 1px solid #ddd; }
+/* Sistema and Serif: one set of rules over colour variables; GitHub is github-markdown-css (.markdown-body). */
+.anteprima-testo:not(.markdown-body) {
+  --md-fg: #1f1f1f; --md-bg: #fff; --md-muted: #555; --md-rule: #e5e5e5; --md-border: #d0d0d0; --md-code: #f3f3f3; --md-link: #0969da;
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--md-fg); background: var(--md-bg); color-scheme: light;
+}
+.anteprima-testo[data-tema="serif"] {
+  --md-fg: #2a2622; --md-bg: #fbf8f1; --md-muted: #6b6259; --md-rule: #e4dccd; --md-border: #d8cfbf; --md-code: #f1ebdf; --md-link: #8a4b14;
+  font-family: Georgia, "Times New Roman", serif;
+}
+body[data-aspetto="scuro"] .anteprima-testo:not(.markdown-body) {
+  --md-fg: #d8d9dc; --md-bg: #282c34; --md-muted: #9da5b4; --md-rule: #3b4048; --md-border: #4b5263; --md-code: #21252b; --md-link: #61afef;
+  color-scheme: dark;
+}
+body[data-aspetto="scuro"] .anteprima-testo[data-tema="serif"] {
+  --md-fg: #e6dfd3; --md-bg: #1f1c18; --md-muted: #a89f92; --md-rule: #3a342c; --md-border: #4a4238; --md-code: #2a261f; --md-link: #e0a46a;
+}
+body[data-aspetto="scuro"] .anteprima-testo { border-left-color: #3b4048; }
+.anteprima-testo:not(.markdown-body) .markdown-alert { margin: 0 0 16px; padding: 4px 16px; border-left: 4px solid #8c8c8c; }
+.anteprima-testo:not(.markdown-body) .markdown-alert-title { display: flex; align-items: center; gap: 8px; margin: 8px 0 !important; font-weight: 600; }
+.anteprima-testo:not(.markdown-body) .markdown-alert-title svg { fill: currentColor; }
+.anteprima-testo:not(.markdown-body) .markdown-alert-note { border-color: #0969da; } .anteprima-testo:not(.markdown-body) .markdown-alert-note .markdown-alert-title { color: #0969da; }
+.anteprima-testo:not(.markdown-body) .markdown-alert-tip { border-color: #1a7f37; } .anteprima-testo:not(.markdown-body) .markdown-alert-tip .markdown-alert-title { color: #1a7f37; }
+.anteprima-testo:not(.markdown-body) .markdown-alert-important { border-color: #8250df; } .anteprima-testo:not(.markdown-body) .markdown-alert-important .markdown-alert-title { color: #8250df; }
+.anteprima-testo:not(.markdown-body) .markdown-alert-warning { border-color: #9a6700; } .anteprima-testo:not(.markdown-body) .markdown-alert-warning .markdown-alert-title { color: #9a6700; }
+.anteprima-testo:not(.markdown-body) .markdown-alert-caution { border-color: #cf222e; } .anteprima-testo:not(.markdown-body) .markdown-alert-caution .markdown-alert-title { color: #cf222e; }
 .anteprima-testo > :first-child { margin-top: 0; }
-.anteprima-testo h1, .anteprima-testo h2 { padding-bottom: .3em; border-bottom: 1px solid #e5e5e5; }
-.anteprima-testo a { color: #0969da; }
+.anteprima-testo:not(.markdown-body) h1, .anteprima-testo:not(.markdown-body) h2 { padding-bottom: .3em; border-bottom: 1px solid var(--md-rule); }
+.anteprima-testo:not(.markdown-body) a { color: var(--md-link); }
 .anteprima-testo img { max-width: 100%; }
-.anteprima-testo code { font: 85% ui-monospace, SFMono-Regular, Menlo, monospace; padding: .2em .4em; border-radius: 4px; background: #f3f3f3; }
-.anteprima-testo pre { padding: 12px 16px; overflow: auto; border-radius: 6px; background: #f3f3f3; }
-.anteprima-testo pre code { padding: 0; background: none; font-size: 13px; }
-.anteprima-testo blockquote { margin: 0 0 16px; padding: 0 16px; color: #555; border-left: 4px solid #ddd; }
-.anteprima-testo table { border-collapse: collapse; }
-.anteprima-testo th, .anteprima-testo td { padding: 6px 13px; border: 1px solid #d0d0d0; }
+.anteprima-testo:not(.markdown-body) code { font: 85% ui-monospace, SFMono-Regular, Menlo, monospace; padding: .2em .4em; border-radius: 4px; background: var(--md-code); }
+.anteprima-testo:not(.markdown-body) pre { padding: 12px 16px; overflow: auto; border-radius: 6px; background: var(--md-code); }
+.anteprima-testo:not(.markdown-body) pre code { padding: 0; background: none; font-size: 13px; }
+.anteprima-testo pre code.hljs { padding: 0; background: none; }
+.anteprima-testo:not(.markdown-body) blockquote { margin: 0 0 16px; padding: 0 16px; color: var(--md-muted); border-left: 4px solid var(--md-rule); }
+.anteprima-testo:not(.markdown-body) table { border-collapse: collapse; }
+.anteprima-testo:not(.markdown-body) th, .anteprima-testo:not(.markdown-body) td { padding: 6px 13px; border: 1px solid var(--md-border); }
 .anteprima-testo .task-list-item { list-style: none; }
 .anteprima-testo .task-list-item input { margin: 0 .3em 0 -1.4em; }
-.anteprima-testo .footnotes { font-size: 85%; color: #555; }
+.anteprima-testo:not(.markdown-body) .footnotes { font-size: 85%; color: var(--md-muted); }
 .anteprima-testo .diagramma { margin: 0 0 16px; text-align: center; }
 .anteprima-testo .diagramma > svg { max-width: 100%; height: auto; }
 .anteprima-testo .diagramma-errore { text-align: left; padding: 8px 12px; border-left: 4px solid #cf222e; background: #fff5f5; color: #cf222e; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+body[data-aspetto="scuro"] .anteprima-testo .diagramma-errore { background: #3a2226; color: #ff8182; }
 body[data-aspetto="scuro"] { background: #282c34; color-scheme: dark; }
-body[data-aspetto="scuro"] .anteprima { border-left-color: #3b4048; }
-/* The Anteprima testo has no dark variant yet: it stays light in scuro too. */
-.anteprima-testo { background: #fff; color-scheme: light; }
+body[data-aspetto="scuro"] .anteprima, body[data-aspetto="scuro"] .mappa { border-left-color: #3b4048; }
+.mappa.markmap-dark { background: #282c34; }

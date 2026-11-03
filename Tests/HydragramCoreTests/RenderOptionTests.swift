@@ -16,8 +16,16 @@ final class RenderOptionTests: XCTestCase {
     }
 
     func testFormatiWithoutCatalogHaveNoOpzioniDiRender() {
-        XCTAssertEqual(Format.markdown.renderOptions, [])
         XCTAssertEqual(Format.excalidraw.renderOptions, [])
+    }
+
+    func testMarkdownHasAnteprimaAndTemaSoloAnteprimaAndTheMappaExpansionInTheSorgente() {
+        XCTAssertEqual(Format.markdown.renderOptions.map(\.title), ["Anteprima", "Tema", "Espansione Mappa"])
+        XCTAssertEqual(Format.markdown.renderOptions.map(\.soloAnteprima), [true, true, false])
+        XCTAssertEqual(RenderOption.markdownAnteprima.values, ["Anteprima testo", "Mappa"].map(RenderOptionValue.text))
+        XCTAssertEqual(RenderOption.markdownTema.values, ["Sistema", "GitHub", "Serif"].map(RenderOptionValue.text))
+        XCTAssertEqual(RenderOption.markdownEspansioneMappa.values, ["tutto", "1", "2", "3"].map(RenderOptionValue.text))
+        XCTAssertFalse(RenderOption.mermaidTema.soloAnteprima)
     }
 
     func testEveryValueOfEveryOptionIsAPaletteCommand() {

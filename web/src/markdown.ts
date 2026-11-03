@@ -1,13 +1,13 @@
 import markdownItKatex from "@vscode/markdown-it-katex";
 import DOMPurify from "dompurify";
 import hljs from "highlight.js/lib/common";
-import "highlight.js/styles/default.css";
 import "katex/dist/katex.min.css";
 import MarkdownIt from "markdown-it";
 import footnote from "markdown-it-footnote";
 import frontMatter from "markdown-it-front-matter";
 import githubAlerts from "markdown-it-github-alerts";
 import taskLists from "markdown-it-task-lists";
+import type { Aspetto } from "./bridge";
 import { type RenderResult, renderers } from "./renderers";
 
 // CommonJS module with `exports.default`: the bundler hands over the whole `exports` object.
@@ -65,8 +65,8 @@ let renderToken = 0;
 let cache = new Map<string, Promise<RenderResult>>();
 
 /** Renders a Markdown Sorgente into the Anteprima testo: sanitized HTML, then each diagram block in place. */
-/** `documentFolder` is the `file://` URL of the Documento's folder that relative images resolve on. */
-export function renderMarkdown(container: HTMLElement, sorgente: string, documentFolder: string | null) {
+/** `documentFolder` is the `file://` URL of the Documento's folder that relative images resolve on; diagram blocks render in `aspetto`. */
+export function renderMarkdown(container: HTMLElement, sorgente: string, documentFolder: string | null, aspetto: Aspetto) {
   const token = ++renderToken;
   folder = documentFolder;
   const env = { diagrammi: [] as Diagramma[] };
@@ -77,8 +77,8 @@ export function renderMarkdown(container: HTMLElement, sorgente: string, documen
   for (const el of container.querySelectorAll<HTMLElement>("[data-diagramma]")) {
     const diagramma = env.diagrammi[Number(el.dataset.diagramma)];
     if (!diagramma) continue;
-    const key = `${diagramma.format}\n${diagramma.sorgente}`;
-    const result = next.get(key) ?? cache.get(key) ?? renderers[diagramma.format]!(diagramma.sorgente, {}, "chiaro");
+    const key = `${diagramma.format}\n${aspetto}\n${diagramma.sorgente}`;
+    const result = next.get(key) ?? cache.get(key) ?? renderers[diagramma.format]!(diagramma.sorgente, {}, aspetto);
     next.set(key, result);
     result.then((result) => {
       if (token !== renderToken) return;

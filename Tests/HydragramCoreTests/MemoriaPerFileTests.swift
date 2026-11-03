@@ -37,3 +37,44 @@ final class MemoriaPerFileTests: XCTestCase {
         XCTAssertEqual(MemoriaPerFile(store: store).layout(for: diagram), .sorgente)
     }
 }
+
+extension MemoriaPerFileTests {
+    private var note: URL { URL(fileURLWithPath: "/Users/me/notes/readme.md") }
+
+    func testAFileNeverOpenedBeforeHasNoSoloAnteprimaSettings() {
+        let soloAnteprima = MemoriaPerFile(store: InMemoryStore()).soloAnteprima(for: note)
+        XCTAssertEqual(soloAnteprima.count, 0)
+        XCTAssertEqual(soloAnteprima.value(of: .markdownAnteprima), .text("Anteprima testo"))
+        XCTAssertEqual(soloAnteprima.value(of: .markdownTema), .text("Sistema"))
+    }
+
+    func testAFileReopensWithItsSoloAnteprimaSettingsAndTheirCount() {
+        let store = InMemoryStore()
+        let memoria = MemoriaPerFile(store: store)
+        memoria.setLayout(.anteprima, for: note)
+        var soloAnteprima = memoria.soloAnteprima(for: note)
+        soloAnteprima.set(.markdownAnteprima, .text("Mappa"))
+        soloAnteprima.set(.markdownTema, .text("Serif"))
+        memoria.setSoloAnteprima(soloAnteprima, for: note)
+
+        let reopened = MemoriaPerFile(store: store)
+        XCTAssertEqual(reopened.soloAnteprima(for: note).value(of: .markdownAnteprima), .text("Mappa"))
+        XCTAssertEqual(reopened.soloAnteprima(for: note).value(of: .markdownTema), .text("Serif"))
+        XCTAssertEqual(reopened.soloAnteprima(for: note).count, 2)
+        XCTAssertEqual(reopened.layout(for: note), .anteprima)
+        XCTAssertEqual(reopened.soloAnteprima(for: other).count, 0)
+    }
+
+    func testGoingBackToTheDefaultIsNoLongerAnActiveSoloAnteprimaSetting() {
+        let store = InMemoryStore()
+        var soloAnteprima = MemoriaPerFile(store: store).soloAnteprima(for: note)
+        soloAnteprima.set(.markdownTema, .text("GitHub"))
+        soloAnteprima.set(.markdownAnteprima, .text("Mappa"))
+        soloAnteprima.set(.markdownTema, .text("Sistema"))
+        MemoriaPerFile(store: store).setSoloAnteprima(soloAnteprima, for: note)
+
+        let reopened = MemoriaPerFile(store: store).soloAnteprima(for: note)
+        XCTAssertEqual(reopened.count, 1)
+        XCTAssertEqual(reopened.value(of: .markdownTema), .text("Sistema"))
+    }
+}

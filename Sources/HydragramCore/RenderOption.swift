@@ -15,11 +15,18 @@ public enum RenderOptionValue: Hashable, Sendable, Encodable {
 /// Catalogo delle Opzioni di render of the Registro dei Formati. The Pagina Documento writes them in the Sorgente.
 public enum RenderOption: CaseIterable, Sendable {
     case mermaidDirezione, mermaidTema, mermaidAspettoAMano, mermaidMotoreDiLayout
+    case markdownAnteprima, markdownTema, markdownEspansioneMappa
 
     public var format: Format {
         switch self {
         case .mermaidDirezione, .mermaidTema, .mermaidAspettoAMano, .mermaidMotoreDiLayout: .mermaid
+        case .markdownAnteprima, .markdownTema, .markdownEspansioneMappa: .markdown
         }
+    }
+
+    /// Solo Anteprima: the Sorgente cannot express it, so it lives in the Memoria per file; its default is the first value.
+    public var soloAnteprima: Bool {
+        self == .markdownAnteprima || self == .markdownTema
     }
 
     /// The option id understood by the Pagina Documento.
@@ -29,6 +36,9 @@ public enum RenderOption: CaseIterable, Sendable {
         case .mermaidTema: "tema"
         case .mermaidAspettoAMano: "aspettoAMano"
         case .mermaidMotoreDiLayout: "motoreDiLayout"
+        case .markdownAnteprima: "vista"
+        case .markdownTema: "temaMarkdown"
+        case .markdownEspansioneMappa: "espansioneMappa"
         }
     }
 
@@ -38,6 +48,9 @@ public enum RenderOption: CaseIterable, Sendable {
         case .mermaidTema: "Tema"
         case .mermaidAspettoAMano: "Aspetto a mano"
         case .mermaidMotoreDiLayout: "Motore di layout"
+        case .markdownAnteprima: "Anteprima"
+        case .markdownTema: "Tema"
+        case .markdownEspansioneMappa: "Espansione Mappa"
         }
     }
 
@@ -49,6 +62,9 @@ public enum RenderOption: CaseIterable, Sendable {
                 .map(RenderOptionValue.text)
         case .mermaidAspettoAMano: [.flag(true), .flag(false)]
         case .mermaidMotoreDiLayout: [.text("elk"), .text("dagre")]
+        case .markdownAnteprima: [.text("Anteprima testo"), .text("Mappa")]
+        case .markdownTema: [.text("Sistema"), .text("GitHub"), .text("Serif")]
+        case .markdownEspansioneMappa: ["tutto", "1", "2", "3"].map(RenderOptionValue.text)
         }
     }
 }
@@ -76,5 +92,32 @@ public struct RenderOptionsState: Equatable, Sendable {
     public init(values: [String: RenderOptionValue] = [:], disabled: [String: String] = [:]) {
         self.values = values
         self.disabled = disabled
+    }
+}
+
+/// The Solo Anteprima settings of one Documento that differ from their default, by option id.
+public struct SoloAnteprima: Equatable, Sendable, Encodable {
+    public private(set) var values: [String: String]
+
+    public init(values: [String: String] = [:]) {
+        self.values = values
+    }
+
+    /// Active settings, shown as `◐ n` in the pill.
+    public var count: Int { values.count }
+
+    public func value(of option: RenderOption) -> RenderOptionValue {
+        values[option.id].map(RenderOptionValue.text) ?? option.values[0]
+    }
+
+    /// Setting the default removes the entry.
+    public mutating func set(_ option: RenderOption, _ value: RenderOptionValue) {
+        guard case .text(let text) = value else { return }
+        values[option.id] = value == option.values[0] ? nil : text
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(values)
     }
 }

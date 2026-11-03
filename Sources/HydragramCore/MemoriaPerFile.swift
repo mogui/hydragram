@@ -31,6 +31,18 @@ public final class MemoriaPerFile {
         store.set(entries, forKey: Self.key)
     }
 
+    public func soloAnteprima(for file: URL) -> SoloAnteprima {
+        SoloAnteprima(values: entry(for: file)["soloAnteprima"] as? [String: String] ?? [:])
+    }
+
+    public func setSoloAnteprima(_ soloAnteprima: SoloAnteprima, for file: URL) {
+        var entries = store.dictionary(forKey: Self.key) ?? [:]
+        var entry = entry(for: file)
+        entry["soloAnteprima"] = soloAnteprima.values
+        entries[Self.path(of: file)] = entry
+        store.set(entries, forKey: Self.key)
+    }
+
     func forget(_ file: URL) {
         var entries = store.dictionary(forKey: Self.key) ?? [:]
         entries[Self.path(of: file)] = nil
