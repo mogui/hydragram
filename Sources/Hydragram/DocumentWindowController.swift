@@ -55,6 +55,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         documento.orientation = .horizontal
         documento.spacing = 0
         documento.distribution = .fill
+        // Without it the cassetto, which has no height of its own, collapses and its controls fall outside it.
+        documento.alignment = .height
         webView.setContentHuggingPriority(.defaultLow, for: .horizontal)
         renderOptionsDrawer.isHidden = true
         let content = NSStackView(views: [updateBanner, banner, documento])
@@ -507,19 +509,22 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
 
     // MARK: Pagina Documento
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    /// Sent on the page's `ready`: `didFinish` can come before the page module has defined `window.hydragram`.
+    private func loadDocument() {
         guard let document = hydragramDocument else { return }
         webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL, aspetto: NSApp.aspetto, soloAnteprima: soloAnteprima,
             libreria: document.format == .excalidraw ? DocumentController.libreria.items : []))
     }
 
-    /// WebKit killed the page (memory): load it again, and `didFinish` sends the Sessione's content back.
+    /// WebKit killed the page (memory): load it again, and `ready` sends the Sessione's content back.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         webView.reload()
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         switch PageMessage(body: message.body) {
+        case .ready:
+            loadDocument()
         case .contentChanged(let content):
             guard let document = hydragramDocument, let session = document.session else { return }
             session.userEdited(content)

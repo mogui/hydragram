@@ -68,6 +68,32 @@ final class ExportAccessory: NSStackView {
 }
 
 
+/// A label on a rounded tinted background.
+final class Badge: NSView {
+    init(_ label: NSTextField) {
+        super.init(frame: .zero)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            label.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+        ])
+        setContentHuggingPriority(.required, for: .horizontal)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.cornerRadius = 4
+        layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.07).cgColor
+    }
+}
+
 /// Title pill: Formato, file name, folder and "Modificato".
 final class TitlePill: NSStackView {
     private let formatLabel = NSTextField(labelWithString: "")
@@ -81,13 +107,14 @@ final class TitlePill: NSStackView {
         orientation = .horizontal
         spacing = 8
         edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
-        formatLabel.font = .systemFont(ofSize: 11, weight: .medium)
+        formatLabel.font = .systemFont(ofSize: 10, weight: .semibold)
         formatLabel.textColor = .secondaryLabelColor
-        nameLabel.font = .boldSystemFont(ofSize: 13)
-        folderLabel.font = .systemFont(ofSize: 12)
-        folderLabel.textColor = .secondaryLabelColor
-        modifiedLabel.font = .systemFont(ofSize: 12)
-        modifiedLabel.textColor = .secondaryLabelColor
+        let formatBadge = Badge(formatLabel)
+        nameLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        folderLabel.font = .systemFont(ofSize: 11)
+        folderLabel.textColor = .tertiaryLabelColor
+        modifiedLabel.font = .systemFont(ofSize: 11, weight: .medium)
+        modifiedLabel.textColor = .systemOrange
         modifiedLabel.isHidden = true
         soloAnteprimaLabel.font = .systemFont(ofSize: 12)
         soloAnteprimaLabel.textColor = .secondaryLabelColor
@@ -97,7 +124,7 @@ final class TitlePill: NSStackView {
             label.lineBreakMode = .byTruncatingMiddle
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
-        [formatLabel, nameLabel, folderLabel, modifiedLabel, soloAnteprimaLabel].forEach(addArrangedSubview)
+        [formatBadge, nameLabel, folderLabel, modifiedLabel, soloAnteprimaLabel].forEach(addArrangedSubview)
         widthAnchor.constraint(greaterThanOrEqualToConstant: 240).isActive = true
         widthAnchor.constraint(lessThanOrEqualToConstant: 520).isActive = true
     }
@@ -205,41 +232,51 @@ final class RenderOptionsDrawer: NSVisualEffectView {
         super.init(frame: .zero)
         material = .sidebar
         blendingMode = .withinWindow
-        widthAnchor.constraint(equalToConstant: 240).isActive = true
+        widthAnchor.constraint(equalToConstant: 260).isActive = true
 
         let title = NSTextField(labelWithString: "Opzioni di render")
-        title.font = .boldSystemFont(ofSize: 13)
+        title.font = .systemFont(ofSize: 13, weight: .semibold)
         let badge = NSTextField(labelWithString: format.displayName)
-        badge.font = .systemFont(ofSize: 11, weight: .medium)
+        badge.font = .systemFont(ofSize: 11)
         badge.textColor = .secondaryLabelColor
-        let stack = NSStackView(views: [badge, title])
+        let stack = NSStackView(views: [title, badge])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
-        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
-        stack.setCustomSpacing(16, after: title)
+        stack.edgeInsets = NSEdgeInsets(top: 18, left: 20, bottom: 20, right: 20)
+        stack.setCustomSpacing(2, after: title)
+        stack.setCustomSpacing(20, after: badge)
+        var fullWidth: [NSView] = []
 
         for option in format.renderOptions {
+            let group = NSStackView()
+            group.orientation = .vertical
+            group.alignment = .leading
+            group.spacing = 4
             let control: NSControl
             if option.values.allSatisfy({ if case .flag = $0 { true } else { false } }) {
                 control = NSButton(checkboxWithTitle: option.title, target: self, action: #selector(changed(_:)))
             } else {
                 let label = NSTextField(labelWithString: option.title)
-                label.font = .systemFont(ofSize: 12, weight: .medium)
-                stack.addArrangedSubview(label)
+                label.font = .systemFont(ofSize: 11, weight: .medium)
+                label.textColor = .secondaryLabelColor
+                group.addArrangedSubview(label)
                 let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
                 popUp.addItems(withTitles: option.values.map(\.title))
                 popUp.target = self
                 popUp.action = #selector(changed(_:))
+                fullWidth.append(popUp)
                 control = popUp
             }
-            let note = NSTextField(labelWithString: "")
+            let note = NSTextField(wrappingLabelWithString: "")
             note.font = .systemFont(ofSize: 11)
-            note.textColor = .secondaryLabelColor
+            note.textColor = .tertiaryLabelColor
             note.isHidden = true
-            stack.addArrangedSubview(control)
-            stack.addArrangedSubview(note)
-            stack.setCustomSpacing(14, after: note)
+            fullWidth.append(note)
+            group.addArrangedSubview(control)
+            group.addArrangedSubview(note)
+            stack.addArrangedSubview(group)
+            stack.setCustomSpacing(16, after: group)
             controls.append((option, control, note))
         }
 
@@ -257,7 +294,9 @@ final class RenderOptionsDrawer: NSVisualEffectView {
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor),
-        ])
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+        ] + fullWidth.map { $0.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40) })
+        setContentHuggingPriority(.defaultLow, for: .vertical)
     }
 
     @available(*, unavailable)
@@ -266,10 +305,11 @@ final class RenderOptionsDrawer: NSVisualEffectView {
     func show(_ state: RenderOptionsState) {
         for (option, control, note) in controls {
             let value = state.values[option.id]
-            if let checkbox = control as? NSButton {
+            // NSPopUpButton is an NSButton: test it first.
+            if let popUp = control as? NSPopUpButton {
+                if let value { popUp.selectItem(withTitle: value.title) }
+            } else if let checkbox = control as? NSButton {
                 checkbox.state = value == .flag(true) ? .on : .off
-            } else if let popUp = control as? NSPopUpButton, let value {
-                popUp.selectItem(withTitle: value.title)
             }
             let disabled = state.disabled[option.id]
             control.isEnabled = disabled == nil
@@ -280,10 +320,10 @@ final class RenderOptionsDrawer: NSVisualEffectView {
 
     @objc private func changed(_ sender: NSControl) {
         guard let entry = controls.first(where: { $0.control === sender }) else { return }
-        let value: RenderOptionValue = if let checkbox = sender as? NSButton {
-            .flag(checkbox.state == .on)
+        let value: RenderOptionValue = if let popUp = sender as? NSPopUpButton {
+            entry.option.values[popUp.indexOfSelectedItem]
         } else {
-            entry.option.values[(sender as! NSPopUpButton).indexOfSelectedItem]
+            .flag((sender as! NSButton).state == .on)
         }
         onChange?(entry.option, value)
     }
@@ -381,6 +421,7 @@ final class StatusDot: NSStackView {
         case .error(let line, let message):
             dot.layer?.backgroundColor = NSColor.systemRed.cgColor
             lineLabel.stringValue = "Riga \(line)"
+            lineLabel.textColor = .systemRed
             lineLabel.isHidden = false
             toolTip = "Riga \(line): \(message)"
         }

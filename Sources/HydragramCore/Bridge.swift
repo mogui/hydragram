@@ -16,6 +16,8 @@ public enum LinkRequest: Equatable, Sendable {
 
 /// A message the Pagina Documento posts to the host through `webkit.messageHandlers.hydragram`.
 public enum PageMessage: Equatable, Sendable {
+    /// `window.hydragram` is defined: the host may send `load`.
+    case ready
     case contentChanged(String)
     case renderState(RenderState)
     case openLink(LinkRequest)
@@ -32,6 +34,8 @@ public enum PageMessage: Equatable, Sendable {
     public init?(body: Any) {
         guard let dict = body as? [String: Any], let type = dict["type"] as? String else { return nil }
         switch type {
+        case "ready":
+            self = .ready
         case "contentChanged":
             guard let content = dict["content"] as? String else { return nil }
             self = .contentChanged(content)

@@ -808,7 +808,7 @@ test("a change of Opzione di render keeps the cursor and the scroll position of 
   const righe = Array.from({ length: 300 }, (_, i) => `Riga ${i}`);
   await load(page, "markdown", ["# Shop", ...righe].join("\n"), "sorgente");
   const scroller = page.locator(".cm-scroller");
-  await scroller.evaluate((el) => (el.scrollTop = 4000));
+  await scroller.evaluate((el) => (el.scrollTop = (el.scrollHeight * 250) / 301 - 100));
   await page.getByText("Riga 250", { exact: true }).click();
   await page.keyboard.press("End");
   const scrollTop = await scroller.evaluate((el) => el.scrollTop);

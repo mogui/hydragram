@@ -1,9 +1,7 @@
 import { isolateHistory } from "@codemirror/commands";
-import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { Annotation, Compartment, type Extension, StateEffect, StateField } from "@codemirror/state";
-import { oneDark } from "@codemirror/theme-one-dark";
 import { Decoration, type DecorationSet } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
 import { type Aspetto, postToHost } from "./bridge";
@@ -18,6 +16,7 @@ import { mermaidLanguage } from "./mermaid-language";
 import { plantumlLanguage } from "./plantuml-language";
 import { renderers } from "./renderers";
 import { syncScroll } from "./scroll-sync";
+import { temaSorgente } from "./tema-sorgente";
 import { applyTemaMarkdown } from "./temi-markdown";
 import { zoomPan } from "./zoom-pan";
 import "./style.css";
@@ -77,7 +76,6 @@ let format = "";
 let aspetto: Aspetto = "chiaro";
 /** Light or dark theme of the Sorgente, swapped when the Aspetto changes. */
 const tema = new Compartment();
-const temaSorgente = (aspetto: Aspetto) => (aspetto === "scuro" ? oneDark : syntaxHighlighting(defaultHighlightStyle));
 let renderToken = 0;
 let righeCambiateTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -364,3 +362,4 @@ window.hydragram = {
     return canvas.save();
   },
 };
+postToHost({ type: "ready" });

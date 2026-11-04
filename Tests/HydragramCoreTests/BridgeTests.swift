@@ -11,6 +11,10 @@ final class BridgeTests: XCTestCase {
 }
 
 extension BridgeTests {
+    func testPageReportsReady() {
+        XCTAssertEqual(PageMessage(body: ["type": "ready"]), .ready)
+    }
+
     func testPageReportsSuccessfulRender() {
         XCTAssertEqual(PageMessage(body: ["type": "renderState", "ok": true]), .renderState(.ok))
     }

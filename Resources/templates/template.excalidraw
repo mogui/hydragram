@@ -1,1 +1,86 @@
-{"type":"excalidraw","version":2,"source":"https://github.com/mogui/hydragram","elements":[],"appState":{},"files":{}}
+{
+  "type": "excalidraw",
+  "version": 2,
+  "source": "app://pagina",
+  "elements": [
+    {
+      "id": "vYXIorPIk0EYQtv26Gsrx",
+      "type": "rectangle",
+      "x": 455.4140625,
+      "y": 272.8828125,
+      "width": 107.55078125,
+      "height": 107.0625,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "index": "a0",
+      "roundness": {
+        "type": 3
+      },
+      "seed": 912973362,
+      "version": 19,
+      "versionNonce": 357705390,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "ao-UGYpGZBemFW5k5Nw5s"
+        }
+      ],
+      "updated": 1793784767133,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "ao-UGYpGZBemFW5k5Nw5s",
+      "type": "text",
+      "x": 491.9494514465332,
+      "y": 313.9140625,
+      "width": 34.480003356933594,
+      "height": 25,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "index": "a1",
+      "roundness": null,
+      "seed": 934568306,
+      "version": 5,
+      "versionNonce": 1187985970,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1793784767718,
+      "link": null,
+      "locked": false,
+      "text": "asd",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "vYXIorPIk0EYQtv26Gsrx",
+      "originalText": "asd",
+      "autoResize": true,
+      "lineHeight": 1.25
+    }
+  ],
+  "appState": {
+    "gridSize": 20,
+    "gridStep": 5,
+    "gridModeEnabled": false,
+    "viewBackgroundColor": "#ffffff"
+  },
+  "files": {}
+}

@@ -1,18 +1,18 @@
 html, body { margin: 0; height: 100%; }
 body { display: flex; }
 .sorgente, .anteprima { flex: 1; min-width: 0; height: 100%; overflow: auto; }
-.sorgente .cm-editor { height: 100%; font-size: 13px; }
 .sorgente .cm-editor.cm-focused { outline: none; }
-.anteprima { display: flex; align-items: flex-start; justify-content: center; padding: 16px; box-sizing: border-box; border-left: 1px solid #ddd; overflow: hidden; cursor: grab; touch-action: none; }
+.anteprima { display: flex; align-items: flex-start; justify-content: center; padding: 32px; box-sizing: border-box; border-left: 1px solid #e6e7ea; overflow: hidden; cursor: grab; touch-action: none;
+  background: #fafbfc radial-gradient(#dfe2e7 1px, transparent 1px) 0 0 / 18px 18px; }
 .anteprima > svg { flex: none; transform-origin: 0 0; }
 .anteprima[data-state="error"] > svg { opacity: .55; filter: grayscale(.6); }
 .riga-cambiata { background: rgba(255, 196, 0, 0.25); }
 body[data-layout="anteprima"] .sorgente, body[data-layout="sorgente"] .anteprima, body[data-layout="sorgente"] .anteprima-testo, body[data-layout="sorgente"] .mappa { display: none; }
 body[data-layout="anteprima"] .anteprima, body[data-layout="anteprima"] .anteprima-testo, body[data-layout="anteprima"] .mappa { border-left: 0; }
 body[data-anteprima-markdown="mappa"] .anteprima-testo, body[data-anteprima-markdown="testo"] .mappa { display: none; }
-.mappa { flex: 1; min-width: 0; height: 100%; border-left: 1px solid #ddd; background: #fff; }
+.mappa { flex: 1; min-width: 0; height: 100%; border-left: 1px solid #e6e7ea; background: #fff; }
 .mappa > svg { width: 100%; height: 100%; display: block; }
-.anteprima-testo { flex: 1; min-width: 0; height: 100%; overflow: auto; box-sizing: border-box; padding: 16px 32px; border-left: 1px solid #ddd; }
+.anteprima-testo { flex: 1; min-width: 0; height: 100%; overflow: auto; box-sizing: border-box; padding: 28px 40px; border-left: 1px solid #e6e7ea; }
 /* Sistema and Serif: one set of rules over colour variables; GitHub is github-markdown-css (.markdown-body). */
 .anteprima-testo:not(.markdown-body) {
   --md-fg: #1f1f1f; --md-bg: #fff; --md-muted: #555; --md-rule: #e5e5e5; --md-border: #d0d0d0; --md-code: #f3f3f3; --md-link: #0969da;
@@ -58,6 +58,7 @@ body[data-aspetto="scuro"] .anteprima-testo { border-left-color: #3b4048; }
 body[data-aspetto="scuro"] .anteprima-testo .diagramma-errore { background: #3a2226; color: #ff8182; }
 body[data-aspetto="scuro"] { background: #282c34; color-scheme: dark; }
 body[data-aspetto="scuro"] .anteprima, body[data-aspetto="scuro"] .mappa { border-left-color: #3b4048; }
+body[data-aspetto="scuro"] .anteprima { background: #21252b radial-gradient(#323842 1px, transparent 1px) 0 0 / 18px 18px; }
 .mappa.markmap-dark { background: #282c34; }
 .canvas { flex: 1; min-width: 0; height: 100%; }
 /* PDF and print of the Anteprima testo: only it, at its whole length, paginated by the print. */

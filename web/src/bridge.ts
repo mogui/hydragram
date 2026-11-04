@@ -1,5 +1,7 @@
 /** Messages the Pagina Documento posts to the host (`webkit.messageHandlers.hydragram`). */
 export type PageMessage =
+  /** `window.hydragram` is defined: the host may call `load`. */
+  | { type: "ready" }
   | { type: "contentChanged"; content: string }
   | { type: "renderState"; ok: true }
   | { type: "renderState"; ok: false; line: number; message: string }
