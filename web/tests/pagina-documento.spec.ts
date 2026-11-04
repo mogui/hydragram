@@ -1522,3 +1522,38 @@ test("before the PDF the Anteprima testo is redrawn in the light variant of its 
   await expect.poll(background).toBe("rgb(31, 28, 24)");
   await expect.poll(() => diagramma.getAttribute("style")).toContain("invert");
 });
+
+test("the Tema editor colours the Sorgente, in the variant of the Aspetto editor", async ({ page }) => {
+  await openWithStubHost(page);
+  const sfondo = () => page.locator(".cm-editor").evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.evaluate(() =>
+    (window as any).hydragram.load({ format: "mermaid", content: "graph TD\n  A --> B", layout: "affiancato", folder: null, aspetto: "chiaro", soloAnteprima: {}, libreria: [], temaEditor: "solarized" }),
+  );
+  await expect.poll(sfondo).toBe("rgb(253, 246, 227)");
+
+  await page.evaluate(() => (window as any).hydragram.setAspettoEditor("scuro"));
+  await expect.poll(sfondo).toBe("rgb(0, 43, 54)");
+
+  await page.evaluate(() => (window as any).hydragram.setTemaEditor("nord"));
+  await expect.poll(sfondo).toBe("rgb(46, 52, 64)");
+});
+
+test("the Aspetto of the Anteprima leaves the Sorgente in its own variant", async ({ page }) => {
+  await openWithStubHost(page);
+  const sfondo = () => page.locator(".cm-editor").evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.evaluate(() =>
+    (window as any).hydragram.load({ format: "mermaid", content: "graph TD\n  A --> B", layout: "affiancato", folder: null, aspetto: "chiaro", soloAnteprima: {}, libreria: [], aspettoEditor: "scuro" }),
+  );
+  await expect.poll(sfondo).toBe("rgb(13, 17, 23)");
+
+  await setAspetto(page, "scuro");
+  await setAspetto(page, "chiaro");
+  await expect.poll(sfondo).toBe("rgb(13, 17, 23)");
+  await expect(page.locator("body")).toHaveAttribute("data-aspetto", "chiaro");
+});
+
+test("without a Tema editor the Sorgente is GitHub", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "mermaid", "graph TD\n  A --> B");
+  await expect.poll(() => page.locator(".cm-editor").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
+});

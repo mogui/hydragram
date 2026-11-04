@@ -27,3 +27,15 @@ final class NewDocumentTests: XCTestCase {
         }
     }
 }
+
+final class SaveExtensionTests: XCTestCase {
+    func testSaveAsKeepsTheExtensionOfTheCurrentFile() {
+        XCTAssertEqual(Format.excalidraw.saveExtension(for: URL(fileURLWithPath: "/tmp/schizzo.excalidraw.svg")), "excalidraw.svg")
+        XCTAssertEqual(Format.mermaid.saveExtension(for: URL(fileURLWithPath: "/tmp/flusso.mermaid")), "mermaid")
+    }
+
+    func testADocumentoWithoutAFileGetsThePrimaryExtension() {
+        XCTAssertEqual(Format.excalidraw.saveExtension(for: nil), "excalidraw")
+        XCTAssertEqual(Format.markdown.saveExtension(for: URL(fileURLWithPath: "/tmp/note.txt")), "md")
+    }
+}

@@ -27,7 +27,7 @@ public enum MainMenu {
             .command(.impostaAppPredefinita), .command(.controlloAggiornamenti), .command(.controllaAggiornamentiOra), .separator, .quit,
         ]),
         MenuSection(title: "File", entries: [
-            .command(.nuovoDocumento), .command(.apri), .close, .command(.salva), .command(.ricaricaDaDisco), .separator,
+            .command(.nuovoDocumento), .command(.apri), .close, .command(.salva), .command(.salvaConNome), .command(.ricaricaDaDisco), .separator,
             .command(.esporta(.png)), .command(.esporta(.svg)), .command(.esporta(.pdf)), .command(.copiaAnteprima), .separator,
             .command(.mostraNelFinder), .command(.copiaPercorso), .command(.rimuoviDaiFileRecenti), .separator,
             .print,
@@ -38,6 +38,8 @@ public enum MainMenu {
             .command(.layoutAnteprima), .command(.layoutAffiancato), .command(.layoutSorgente), .command(.layoutSuccessivo),
             .separator,
             .command(.aspettoSistema), .command(.aspettoChiaro), .command(.aspettoScuro),
+            .submenu("Editor", TemaEditor.allCases.map { .command(.temaEditor($0)) } + [.separator]
+                + SceltaAspettoEditor.allCases.map { .command(.aspettoEditor($0)) }),
             .separator,
             .submenu("Opzioni di render", [.command(.opzioniDiRender), .separator] + Format.allCases.filter { !$0.renderOptions.isEmpty }.map { format in
                 .submenu(format.displayName, format.renderOptions.map { option in
@@ -93,6 +95,7 @@ extension MenuEntry {
         switch self {
         case .command(.layoutSuccessivo): Shortcut("\\")
         case .command(.salva): Shortcut("s")
+        case .command(.salvaConNome): Shortcut("s", [.command, .shift])
         case .command(.nuovoDocumento): Shortcut("n")
         case .command(.apri): Shortcut("o")
         case .command(.opzioniDiRender): Shortcut("o", [.command, .option])

@@ -85,6 +85,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             self?.hydragramDocument?.syncModificheNonSalvate()
         }
         NotificationCenter.default.addObserver(self, selector: #selector(aspettoChanged), name: .aspettoChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(temaEditorChanged), name: .temaEditorChanged, object: nil)
         if document.format == .excalidraw {
             DocumentController.libreria.observe(self) { [weak self] items in
                 self?.webView.evaluateJavaScript(HostCall.setLibreria(items))
@@ -104,8 +105,17 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         webView.load(URLRequest(url: URL(string: "\(AppSchemeHandler.scheme)://pagina/index.html")!))
     }
 
+    /// The variant of the Sorgente: the Aspetto editor, or the Anteprima's when it follows it.
+    private var aspettoEditor: Aspetto { AppDelegate.preferenzaAspettoEditor.scelta.risolto(anteprima: NSApp.aspetto) }
+
+    @objc private func temaEditorChanged() {
+        webView.evaluateJavaScript(HostCall.setTemaEditor(AppDelegate.preferenzaTemaEditor.tema))
+        webView.evaluateJavaScript(HostCall.setAspettoEditor(aspettoEditor))
+    }
+
     @objc private func aspettoChanged() {
         webView.evaluateJavaScript(HostCall.setAspetto(NSApp.aspetto))
+        webView.evaluateJavaScript(HostCall.setAspettoEditor(aspettoEditor))
     }
 
     @available(*, unavailable)
@@ -459,9 +469,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .mostraNelFinder, .copiaPercorso, .rimuoviDaiFileRecenti: hydragramDocument?.fileURL != nil
         case .ricaricaDaDisco:
             hydragramDocument?.fileURL != nil && hydragramDocument?.session.map { $0.banner != .fileEliminato } == true
-        case .salva: hydragramDocument?.openingError == nil
+        case .salva, .salvaConNome: hydragramDocument?.openingError == nil
         case .nuovoDocumento, .apri, .aspettoSistema, .aspettoChiaro, .aspettoScuro, .controlloAggiornamenti, .controllaAggiornamentiOra,
-            .impostaAppPredefinita: true
+            .impostaAppPredefinita, .temaEditor, .aspettoEditor: true
         case .opzioniDiRender: hasRenderOptions
         case .esporta, .copiaAnteprima: hydragramDocument?.session != nil && exportCommands.contains(command) && exportBlock == nil
         case .renderOption(let option, _):
@@ -513,7 +523,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     private func loadDocument() {
         guard let document = hydragramDocument else { return }
         webView.evaluateJavaScript(HostCall.load(format: document.format, content: document.session?.content, layout: layout, fileURL: document.fileURL, aspetto: NSApp.aspetto, soloAnteprima: soloAnteprima,
-            libreria: document.format == .excalidraw ? DocumentController.libreria.items : []))
+            libreria: document.format == .excalidraw ? DocumentController.libreria.items : [], temaEditor: AppDelegate.preferenzaTemaEditor.tema, aspettoEditor: aspettoEditor))
     }
 
     /// WebKit killed the page (memory): load it again, and `ready` sends the Sessione's content back.

@@ -16,7 +16,7 @@ import { mermaidLanguage } from "./mermaid-language";
 import { plantumlLanguage } from "./plantuml-language";
 import { renderers } from "./renderers";
 import { syncScroll } from "./scroll-sync";
-import { temaSorgente } from "./tema-sorgente";
+import { type TemaEditor, temaSorgente } from "./tema-sorgente";
 import { applyTemaMarkdown } from "./temi-markdown";
 import { zoomPan } from "./zoom-pan";
 import "./style.css";
@@ -74,6 +74,10 @@ let canvasToken = 0;
 let libreria: unknown[] = [];
 let format = "";
 let aspetto: Aspetto = "chiaro";
+let temaEditor: TemaEditor = "github";
+/** The Sorgente has its own light or dark variant, independent of the Anteprima. */
+let aspettoEditor: Aspetto = "chiaro";
+const temaCorrente = () => temaSorgente(aspettoEditor, temaEditor);
 /** Light or dark theme of the Sorgente, swapped when the Aspetto changes. */
 const tema = new Compartment();
 let renderToken = 0;
@@ -190,12 +194,14 @@ async function renderAnteprima(format: string, content: string, fit = false) {
 }
 
 window.hydragram = {
-  load({ format: documentFormat, content, layout, folder: documentFolder, aspetto: documentAspetto, soloAnteprima: settings, libreria: items }) {
+  load({ format: documentFormat, content, layout, folder: documentFolder, aspetto: documentAspetto, soloAnteprima: settings, libreria: items, temaEditor: documentTemaEditor, aspettoEditor: documentAspettoEditor }) {
     libreria = items ?? [];
     format = documentFormat;
     folder = documentFolder;
     soloAnteprima = { ...settings };
     aspetto = documentAspetto;
+    temaEditor = documentTemaEditor ?? "github";
+    aspettoEditor = documentAspettoEditor ?? documentAspetto;
     document.body.dataset.layout = layout;
     document.body.dataset.aspetto = aspetto;
     editor?.destroy();
@@ -253,7 +259,7 @@ window.hydragram = {
         basicSetup,
         lintGutter(),
         language ?? [],
-        tema.of(temaSorgente(aspetto)),
+        tema.of(temaCorrente()),
         righeCambiate,
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
@@ -297,8 +303,15 @@ window.hydragram = {
     canvas?.setAspetto(aspetto);
     if (!editor) return;
     if (format === "markdown") applySoloAnteprima();
-    editor.dispatch({ effects: tema.reconfigure(temaSorgente(aspetto)) });
     renderAnteprima(format, editor.state.doc.toString());
+  },
+  setTemaEditor(nuovo) {
+    temaEditor = nuovo;
+    editor?.dispatch({ effects: tema.reconfigure(temaCorrente()) });
+  },
+  setAspettoEditor(nuovo) {
+    aspettoEditor = nuovo;
+    editor?.dispatch({ effects: tema.reconfigure(temaCorrente()) });
   },
   // Renders the current Sorgente again, so zoom and pan of the Anteprima never matter.
   async export(args) {

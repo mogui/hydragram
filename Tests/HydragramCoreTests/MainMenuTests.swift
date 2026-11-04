@@ -19,6 +19,7 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(MenuEntry.paletteCommands.shortcut, Shortcut("p", [.command, .shift]))
         XCTAssertEqual(MenuEntry.command(.layoutSuccessivo).shortcut, Shortcut("\\"))
         XCTAssertEqual(MenuEntry.command(.salva).shortcut, Shortcut("s"))
+        XCTAssertEqual(MenuEntry.command(.salvaConNome).shortcut, Shortcut("s", [.command, .shift]))
         XCTAssertEqual(MenuEntry.command(.nuovoDocumento).shortcut, Shortcut("n"))
         XCTAssertEqual(MenuEntry.command(.apri).shortcut, Shortcut("o"))
         XCTAssertEqual(MenuEntry.print.shortcut, Shortcut("p"))

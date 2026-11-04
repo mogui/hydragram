@@ -4,10 +4,10 @@ import Foundation
 public enum HostCall {
     /// `content` is `nil` for a Documento without Sorgente (not text); `fileURL` is `nil` for a Documento without a file.
     /// The page gets the file's folder, on which relative links and images resolve.
-    public static func load(format: Format, content: String?, layout: Layout, fileURL: URL?, aspetto: Aspetto, soloAnteprima: SoloAnteprima = SoloAnteprima(), libreria: [[String: Any]] = []) -> String {
+    public static func load(format: Format, content: String?, layout: Layout, fileURL: URL?, aspetto: Aspetto, soloAnteprima: SoloAnteprima = SoloAnteprima(), libreria: [[String: Any]] = [], temaEditor: TemaEditor = .github, aspettoEditor: Aspetto? = nil) -> String {
         struct Args: Encodable {
-            let format: String, content: String?, layout: String, folder: String?, aspetto: String, soloAnteprima: SoloAnteprima
-            enum CodingKeys: CodingKey { case format, content, layout, folder, aspetto, soloAnteprima }
+            let format: String, content: String?, layout: String, folder: String?, aspetto: String, soloAnteprima: SoloAnteprima, temaEditor: String, aspettoEditor: String
+            enum CodingKeys: CodingKey { case format, content, layout, folder, aspetto, soloAnteprima, temaEditor, aspettoEditor }
             // Explicit, so that `content` and `folder` arrive as `null` rather than missing.
             func encode(to encoder: any Encoder) throws {
                 var container = encoder.container(keyedBy: CodingKeys.self)
@@ -17,10 +17,12 @@ public enum HostCall {
                 try container.encode(folder, forKey: .folder)
                 try container.encode(aspetto, forKey: .aspetto)
                 try container.encode(soloAnteprima, forKey: .soloAnteprima)
+                try container.encode(temaEditor, forKey: .temaEditor)
+                try container.encode(aspettoEditor, forKey: .aspettoEditor)
             }
         }
         let folder = fileURL?.deletingLastPathComponent().absoluteString
-        let args = Args(format: format.rawValue, content: content, layout: layout.rawValue, folder: folder, aspetto: aspetto.rawValue, soloAnteprima: soloAnteprima)
+        let args = Args(format: format.rawValue, content: content, layout: layout.rawValue, folder: folder, aspetto: aspetto.rawValue, soloAnteprima: soloAnteprima, temaEditor: temaEditor.rawValue, aspettoEditor: (aspettoEditor ?? aspetto).rawValue)
         return "window.hydragram.load(Object.assign(\(jsonLiteral(args)), {libreria: \(jsonLiteral(json: libreria))}));"
     }
 
@@ -31,6 +33,16 @@ public enum HostCall {
 
     public static func setLayout(_ layout: Layout) -> String {
         "window.hydragram.setLayout(\"\(layout.rawValue)\");"
+    }
+
+    /// Applies the global theme of the Sorgente.
+    public static func setTemaEditor(_ tema: TemaEditor) -> String {
+        "window.hydragram.setTemaEditor(\"\(tema.rawValue)\");"
+    }
+
+    /// Light or dark variant of the Sorgente, independent of the Anteprima.
+    public static func setAspettoEditor(_ aspetto: Aspetto) -> String {
+        "window.hydragram.setAspettoEditor(\"\(aspetto.rawValue)\");"
     }
 
     /// Redraws the Anteprima in `aspetto`, leaving the Sorgente untouched.

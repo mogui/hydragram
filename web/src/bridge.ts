@@ -1,3 +1,4 @@
+import type { TemaEditor } from "./tema-sorgente";
 /** Messages the Pagina Documento posts to the host (`webkit.messageHandlers.hydragram`). */
 export type PageMessage =
   /** `window.hydragram` is defined: the host may call `load`. */
@@ -35,6 +36,10 @@ export interface LoadArgs {
   soloAnteprima: Record<string, string>;
   /** Excalidraw: the global Libreria, as v2 library items (`[]` for other Formati). */
   libreria: unknown[];
+  /** Global theme of the Sorgente; missing means GitHub. */
+  temaEditor?: TemaEditor;
+  /** Light or dark variant of the Sorgente, independent of the Anteprima; missing means `aspetto`. */
+  aspettoEditor?: Aspetto;
 }
 
 /** Light or dark mode of the app, in which the Anteprima is drawn. */
@@ -80,6 +85,10 @@ declare global {
       setFolder(folder: string): void;
       setRenderOption(args: RenderOptionArgs): void;
       setAspetto(aspetto: Aspetto): void;
+      /** Applies the global theme of the Sorgente. */
+      setTemaEditor(tema: TemaEditor): void;
+      /** Light or dark variant of the Sorgente, independent of the Anteprima. */
+      setAspettoEditor(aspetto: Aspetto): void;
       export(args: ExportArgs): Promise<ExportResult>;
       /** Copia Anteprima of the Anteprima testo: its HTML, from which the host also derives the RTF. */
       copia(): Promise<{ html: string }>;

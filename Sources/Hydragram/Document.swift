@@ -21,7 +21,7 @@ final class Document: NSDocument {
     override func defaultDraftName() -> String { "Senza titolo" }
 
     override func fileNameExtension(forType typeName: String, saveOperation: NSDocument.SaveOperationType) -> String? {
-        MainActor.assumeIsolated { format.primaryExtension }
+        MainActor.assumeIsolated { format.saveExtension(for: fileURL) }
     }
 
     override func makeWindowControllers() {

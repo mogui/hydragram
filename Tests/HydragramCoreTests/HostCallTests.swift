@@ -18,6 +18,25 @@ final class HostCallTests: XCTestCase {
         XCTAssertEqual(arg?["content"] as? String, "graph TD\nA-->B")
     }
 
+    func testLoadDeliversTheTemaEditor() {
+        XCTAssertEqual(loadArgument(of: HostCall.load(format: .mermaid, content: "", layout: .affiancato, fileURL: nil, aspetto: .chiaro))?["temaEditor"] as? String, "github")
+        let script = HostCall.load(format: .mermaid, content: "", layout: .affiancato, fileURL: nil, aspetto: .chiaro, temaEditor: .solarized)
+        XCTAssertEqual(loadArgument(of: script)?["temaEditor"] as? String, "solarized")
+    }
+
+    func testLoadDeliversTheAspettoEditorOrTheAnteprimaOne() {
+        XCTAssertEqual(loadArgument(of: HostCall.load(format: .mermaid, content: "", layout: .affiancato, fileURL: nil, aspetto: .chiaro))?["aspettoEditor"] as? String, "chiaro")
+        let script = HostCall.load(format: .mermaid, content: "", layout: .affiancato, fileURL: nil, aspetto: .chiaro, aspettoEditor: .scuro)
+        XCTAssertEqual(loadArgument(of: script)?["aspettoEditor"] as? String, "scuro")
+    }
+
+    func testSetTemaEditorDeliversTheTheme() {
+        let context = JSContext()!
+        context.evaluateScript("var window = { hydragram: { setTemaEditor: function (t) { window.received = t; } } };")
+        context.evaluateScript(HostCall.setTemaEditor(.one))
+        XCTAssertEqual(context.evaluateScript("window.received").toString(), "one")
+    }
+
     func testLoadDeliversContentWithSpecialCharactersUnchanged() {
         let content = "a \"quoted\" 'single' \\ back\nnew\rline \u{2028} \u{2029} </script> ${x} `tick`"
         let script = HostCall.load(format: .markdown, content: content, layout: .affiancato, fileURL: nil, aspetto: .chiaro)

@@ -31,6 +31,12 @@ public enum Format: String, CaseIterable, Sendable {
     /// The extension given to a new file of this Formato.
     public var primaryExtension: String { extensions[0] }
 
+    /// The extension proposed when saving: the current file's one (an Excalidraw image variant stays one), else the primary.
+    public func saveExtension(for fileURL: URL?) -> String {
+        guard let fileURL, let match = Self.match(fileName: fileURL.lastPathComponent), match.format == self else { return primaryExtension }
+        return match.ext
+    }
+
     /// The Formato of a file name; the longest matching compound extension wins.
     init?(fileName: String) {
         guard let match = Self.match(fileName: fileName) else { return nil }

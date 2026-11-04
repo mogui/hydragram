@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var pending: Aggiornamento?
     private var timer: Timer?
     private let preferenzaAspetto = PreferenzaAspetto(store: UserDefaults.standard)
+    static let preferenzaTemaEditor = PreferenzaTemaEditor(store: UserDefaults.standard)
+    static let preferenzaAspettoEditor = PreferenzaAspettoEditor(store: UserDefaults.standard)
     private var appearanceObservation: NSKeyValueObservation?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -35,7 +37,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.appearance = scelta.appearance
     }
 
+    /// Sent by the menu (the item carries the command) and by the Palette comandi (the sender is the command).
+    @objc func chooseTemaEditor(_ sender: Any?) {
+        guard case .temaEditor(let tema) = sender as? Command ?? (sender as? NSMenuItem)?.representedObject as? Command else { return }
+        Self.preferenzaTemaEditor.tema = tema
+        NotificationCenter.default.post(name: .temaEditorChanged, object: nil)
+    }
+
+    /// Sent by the menu (the item carries the command) and by the Palette comandi (the sender is the command).
+    @objc func chooseAspettoEditor(_ sender: Any?) {
+        guard case .aspettoEditor(let scelta) = sender as? Command ?? (sender as? NSMenuItem)?.representedObject as? Command else { return }
+        Self.preferenzaAspettoEditor.scelta = scelta
+        NotificationCenter.default.post(name: .temaEditorChanged, object: nil)
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.representedObject as? Command {
+        case .temaEditor(let tema):
+            menuItem.state = tema == Self.preferenzaTemaEditor.tema ? .on : .off
+            return true
+        case .aspettoEditor(let scelta):
+            menuItem.state = scelta == Self.preferenzaAspettoEditor.scelta ? .on : .off
+            return true
+        default:
+            break
+        }
         let scelta: SceltaAspetto? = switch menuItem.action {
         case #selector(chooseAspettoSistema(_:)): .sistema
         case #selector(chooseAspettoChiaro(_:)): .chiaro
@@ -174,6 +200,7 @@ extension MenuEntry {
         case .command(.layoutSorgente): #selector(DocumentWindowController.showLayoutSorgente(_:))
         case .command(.layoutSuccessivo): #selector(DocumentWindowController.showNextLayout(_:))
         case .command(.salva): #selector(NSDocument.save(_:))
+        case .command(.salvaConNome): #selector(NSDocument.saveAs(_:))
         case .command(.ricaricaDaDisco): #selector(DocumentWindowController.reloadFromDisk(_:))
         case .command(.esporta): #selector(DocumentWindowController.exportImage(_:))
         case .command(.copiaAnteprima): #selector(DocumentWindowController.copyAnteprima(_:))
@@ -188,6 +215,8 @@ extension MenuEntry {
         case .command(.aspettoSistema): #selector(AppDelegate.chooseAspettoSistema(_:))
         case .command(.aspettoChiaro): #selector(AppDelegate.chooseAspettoChiaro(_:))
         case .command(.aspettoScuro): #selector(AppDelegate.chooseAspettoScuro(_:))
+        case .command(.temaEditor): #selector(AppDelegate.chooseTemaEditor(_:))
+        case .command(.aspettoEditor): #selector(AppDelegate.chooseAspettoEditor(_:))
         case .command(.opzioniDiRender): #selector(DocumentWindowController.toggleRenderOptions(_:))
         case .command(.renderOption): #selector(DocumentWindowController.setRenderOption(_:))
         case .palette: #selector(DocumentWindowController.showPalette(_:))
@@ -269,6 +298,7 @@ extension SceltaAspetto {
 
 extension Notification.Name {
     static let aspettoChanged = Notification.Name("aspettoChanged")
+    static let temaEditorChanged = Notification.Name("temaEditorChanged")
 }
 
 extension NSApplication {
