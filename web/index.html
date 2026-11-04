@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The only network call of the app is the update check, made by the host: the page loads nothing remote. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' app: data: blob: 'unsafe-inline' 'wasm-unsafe-eval'" />
+    <title>Hydragram</title>
+  </head>
+  <body>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
