@@ -54,7 +54,7 @@ final class Document: NSDocument {
 
     override func data(ofType typeName: String) throws -> Data {
         if MainActor.assumeIsolated({ openingError != nil }) { throw CocoaError(.fileWriteNoPermission) }
-        return MainActor.assumeIsolated { session.map { format.data(of: $0.content) } ?? originalData }
+        return try MainActor.assumeIsolated { try session.map { try format.data(of: $0.content) } ?? originalData }
     }
 
     override func save(
@@ -85,7 +85,10 @@ final class Document: NSDocument {
             if error == nil, saveOperation != .autosaveElsewhereOperation, saveOperation != .saveToOperation {
                 MainActor.assumeIsolated {
                     self.session?.saved()
-                    if saveOperation == .saveAsOperation { self.session?.watch(DirectoryWatcher(fileURL: url)) }
+                    if saveOperation == .saveAsOperation {
+                        self.session?.watch(DirectoryWatcher(fileURL: url))
+                        (self.windowControllers.first as? DocumentWindowController)?.didSaveAs(url)
+                    }
                 }
             }
             completionHandler(error)

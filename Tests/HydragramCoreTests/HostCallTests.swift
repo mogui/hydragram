@@ -53,6 +53,14 @@ final class HostCallTests: XCTestCase {
         XCTAssertEqual(loadArgument(of: HostCall.setLayout(.sorgente))?["layout"] as? String, "sorgente")
     }
 
+    func testSetFolderDeliversTheFolderOfTheFileSavedAs() {
+        let context = JSContext()!
+        context.evaluateScript("var window = { hydragram: { setFolder: function (f) { window.received = f; } } };")
+        context.evaluateScript(HostCall.setFolder(fileURL: URL(fileURLWithPath: "/tmp/my docs/note.md")))
+        XCTAssertNil(context.exception)
+        XCTAssertEqual(context.evaluateScript("window.received").toString(), "file:///tmp/my%20docs/")
+    }
+
     func testLoadDeliversTheDocumentFolderForRelativeLinksAndImages() {
         let arg = loadArgument(of: HostCall.load(format: .markdown, content: "", layout: .affiancato, fileURL: URL(fileURLWithPath: "/tmp/my docs/note.md"), aspetto: .chiaro))
         XCTAssertEqual(arg?["folder"] as? String, "file:///tmp/my%20docs/")
@@ -94,7 +102,7 @@ extension HostCallTests {
         var soloAnteprima = SoloAnteprima()
         soloAnteprima.set(.markdownAnteprima, .text("Mappa"))
         let arg = loadArgument(of: HostCall.load(format: .markdown, content: "# A", layout: .affiancato, fileURL: nil, aspetto: .chiaro, soloAnteprima: soloAnteprima))
-        XCTAssertEqual(arg?["soloAnteprima"] as? [String: String], ["vista": "Mappa"])
+        XCTAssertEqual(arg?["soloAnteprima"] as? [String: String], ["anteprimaMarkdown": "Mappa"])
     }
 }
 

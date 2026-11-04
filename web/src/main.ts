@@ -27,7 +27,7 @@ sorgente.className = "sorgente";
 const anteprima = document.createElement("div");
 anteprima.className = "anteprima";
 anteprima.dataset.testid = "anteprima";
-const vista = zoomPan(anteprima);
+const zoomPanAnteprima = zoomPan(anteprima);
 const anteprimaTesto = document.createElement("div");
 anteprimaTesto.className = "anteprima-testo";
 anteprimaTesto.dataset.testid = "anteprima";
@@ -35,13 +35,13 @@ anteprimaTesto.dataset.testid = "anteprima";
 const mappaEl = document.createElement("div");
 mappaEl.className = "mappa";
 mappaEl.dataset.testid = "mappa";
-const vistaMappa = mappa(mappaEl);
+const resaMappa = mappa(mappaEl);
 
 let folder: string | null = null;
 /** Solo Anteprima settings of the Documento: never written in the Sorgente, so never a contentChanged. */
 let soloAnteprima: Record<string, string> = {};
-const soloAnteprimaIds = ["vista", "temaMarkdown"];
-const vistaMarkdown = () => (soloAnteprima.vista === "Mappa" ? "mappa" : "testo");
+const soloAnteprimaIds = ["anteprimaMarkdown", "temaMarkdown"];
+const anteprimaMarkdown = () => (soloAnteprima.anteprimaMarkdown === "Mappa" ? "mappa" : "testo");
 
 // Links never navigate the page: the host opens them (anchors inside the Anteprima testo excepted).
 anteprimaTesto.addEventListener("click", (event) => {
@@ -56,7 +56,7 @@ anteprimaTesto.addEventListener("click", (event) => {
   postToHost({ type: "openLink", kind: "file", url: url.href });
 });
 
-syncScroll(() => editor, anteprimaTesto, () => document.body.dataset.layout === "affiancato");
+syncScroll(() => editor, anteprimaTesto, () => format === "markdown" && document.body.dataset.layout === "affiancato");
 
 const languages: Partial<Record<string, Extension>> = {
   mermaid: mermaidLanguage,
@@ -98,6 +98,15 @@ const righeCambiate = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
+/** Replaces only the differing middle of `old`, so the cursor and the scroll position stay where they are. */
+function minimalChange(old: string, next: string) {
+  let from = 0;
+  while (from < old.length && from < next.length && old[from] === next[from]) from++;
+  let end = 0;
+  while (end < old.length - from && end < next.length - from && old[old.length - 1 - end] === next[next.length - 1 - end]) end++;
+  return { from, to: old.length - end, insert: next.slice(from, next.length - end) };
+}
+
 /** Highlights the 1-based `lines` for 3 s, as after a Ricarica. */
 function highlight(lines: number[]) {
   clearTimeout(righeCambiateTimer);
@@ -110,7 +119,7 @@ function postRenderOptions(content: string) {
   if (!formatDirectives) return;
   const { values, disabled } = formatDirectives.read(content);
   if (format === "markdown") {
-    values.vista = soloAnteprima.vista ?? "Anteprima testo";
+    values.anteprimaMarkdown = soloAnteprima.anteprimaMarkdown ?? "Anteprima testo";
     values.temaMarkdown = soloAnteprima.temaMarkdown ?? "Sistema";
   }
   postToHost({ type: "renderOptions", values, disabled });
@@ -118,7 +127,7 @@ function postRenderOptions(content: string) {
 
 /** Shows the Solo Anteprima settings of a Markdown Documento on the page. */
 function applySoloAnteprima() {
-  document.body.dataset.vista = vistaMarkdown();
+  document.body.dataset.anteprimaMarkdown = anteprimaMarkdown();
   applyTemaMarkdown(anteprimaTesto, mappaEl, soloAnteprima.temaMarkdown ?? "Sistema", aspetto);
 }
 
@@ -133,12 +142,32 @@ function markError(error: { line: number; message: string } | undefined) {
   editor.dispatch(setDiagnostics(editor.state, diagnostics));
 }
 
+/** The Sorgente waiting for the render in progress to end: typing during a render renders only the last text. */
+let prossimoRender: string | undefined;
+let renderInCorso = false;
+
+async function renderWhileTyping(content: string) {
+  prossimoRender = content;
+  if (renderInCorso) return;
+  renderInCorso = true;
+  try {
+    while (prossimoRender !== undefined) {
+      const next = prossimoRender;
+      prossimoRender = undefined;
+      await renderAnteprima(format, next);
+    }
+  } finally {
+    renderInCorso = false;
+  }
+}
+
 /** `fit` re-centres the Mappa: only on load and when switching to it, so a Ricarica keeps zoom and pan. */
 async function renderAnteprima(format: string, content: string, fit = false) {
   const token = ++renderToken;
   if (format === "markdown") {
-    if (vistaMarkdown() === "mappa") await vistaMappa.render(content, fit);
+    if (anteprimaMarkdown() === "mappa") await resaMappa.render(content, fit);
     else renderMarkdown(anteprimaTesto, content, folder, aspetto);
+    if (token !== renderToken) return;
     postToHost({ type: "renderState", ok: true });
     return;
   }
@@ -151,7 +180,7 @@ async function renderAnteprima(format: string, content: string, fit = false) {
   if (token !== renderToken) return;
   if ("svg" in result) {
     anteprima.innerHTML = result.svg;
-    vista.apply();
+    zoomPanAnteprima.apply();
     delete anteprima.dataset.state;
     markError(undefined);
     postToHost({ type: "renderState", ok: true });
@@ -179,10 +208,11 @@ window.hydragram = {
     document.body.replaceChildren();
     anteprima.replaceChildren();
     anteprimaTesto.replaceChildren();
-    vistaMappa.reset();
+    resaMappa.reset();
     delete anteprima.dataset.state;
-    vista.reset();
+    zoomPanAnteprima.reset();
     renderToken++;
+    prossimoRender = undefined;
     if (content === null) {
       postToHost({ type: "renderState", ok: true });
       return;
@@ -233,7 +263,7 @@ window.hydragram = {
           if (!update.transactions.some((tr) => tr.annotation(ricarica))) {
             postToHost({ type: "contentChanged", content: text });
           }
-          renderAnteprima(format, text);
+          renderWhileTyping(text);
           postRenderOptions(text);
         }),
       ],
@@ -247,22 +277,20 @@ window.hydragram = {
   reload({ content, changedLines }) {
     if (canvas) return void canvas.reload(content);
     if (!editor) return;
-    // Replace only the differing middle, so the cursor and the scroll position stay where they are.
-    const old = editor.state.doc.toString();
-    let from = 0;
-    while (from < old.length && from < content.length && old[from] === content[from]) from++;
-    let end = 0;
-    while (end < old.length - from && end < content.length - from && old[old.length - 1 - end] === content[content.length - 1 - end]) end++;
-    const scrollTop = editor.scrollDOM.scrollTop;
+    // The snapshot also replaces a scroll still pending from a cursor move.
     editor.dispatch({
-      changes: { from, to: old.length - end, insert: content.slice(from, content.length - end) },
-      effects: highlight(changedLines),
+      changes: minimalChange(editor.state.doc.toString(), content),
+      effects: [highlight(changedLines), editor.scrollSnapshot()],
       annotations: [ricarica.of(true), isolateHistory.of("full")],
     });
-    editor.scrollDOM.scrollTop = scrollTop;
   },
   setLayout(layout) {
     document.body.dataset.layout = layout;
+  },
+  // Redraws only: the Sorgente stays as it is, so no contentChanged.
+  setFolder(documentFolder) {
+    folder = documentFolder;
+    if (editor && format === "markdown") renderAnteprima(format, editor.state.doc.toString());
   },
   // Redraws only: the Sorgente stays as it is, so no contentChanged.
   setAspetto(nuovo) {
@@ -277,10 +305,10 @@ window.hydragram = {
   // Renders the current Sorgente again, so zoom and pan of the Anteprima never matter.
   async export(args) {
     if (canvas) return { data: await canvas.export(args) };
-    if (editor && format === "markdown" && vistaMarkdown() === "mappa") return { data: await exportImage(vistaMappa.svg(args.tema), args) };
+    if (editor && format === "markdown" && anteprimaMarkdown() === "mappa") return { data: await exportImage(resaMappa.svg(args.aspetto), args) };
     const renderer = renderers[format];
     if (!editor || !renderer) return { error: { line: 1, message: "Nessuna Anteprima da esportare" } };
-    const result = await renderer(editor.state.doc.toString(), {}, args.tema);
+    const result = await renderer(editor.state.doc.toString(), {}, args.aspetto);
     if ("error" in result) return result;
     return { data: await exportImage(result.svg, args) };
   },
@@ -295,7 +323,7 @@ window.hydragram = {
     const copy = document.createElement("div");
     await renderMarkdown(copy, editor?.state.doc.toString() ?? "", folder, "chiaro");
     for (const svg of copy.querySelectorAll<SVGSVGElement>(".diagramma > svg")) {
-      const args = { tipo: "png", scala: 2, sfondoTrasparente: false, tema: "chiaro", incorporaScena: false, soloSelezione: false } as const;
+      const args = { tipo: "png", scala: 2, sfondoTrasparente: false, aspetto: "chiaro", incorporaScena: false, soloSelezione: false } as const;
       const png = await exportImage(new XMLSerializer().serializeToString(svg), args);
       const image = new Image();
       image.src = `data:image/png;base64,${png}`;
@@ -310,18 +338,18 @@ window.hydragram = {
     if (canvas && id === "griglia") return canvas.setGriglia(value === true);
     if (!editor) return;
     if (format === "markdown" && soloAnteprimaIds.includes(id)) {
-      const before = vistaMarkdown();
+      const before = anteprimaMarkdown();
       soloAnteprima[id] = String(value);
       applySoloAnteprima();
       const content = editor.state.doc.toString();
-      if (vistaMarkdown() !== before) renderAnteprima(format, content, true);
+      if (anteprimaMarkdown() !== before) renderAnteprima(format, content, true);
       postRenderOptions(content);
       return;
     }
     const result = directives[format]?.set(editor.state.doc.toString(), id, value);
     if (!result) return;
     editor.dispatch({
-      changes: { from: 0, to: editor.state.doc.length, insert: result.content },
+      changes: minimalChange(editor.state.doc.toString(), result.content),
       effects: highlight(result.line ? [result.line] : []),
       annotations: isolateHistory.of("full"),
       userEvent: "input.renderOption",

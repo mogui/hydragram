@@ -13,9 +13,12 @@ public final class FileRecenti {
         paths.map { URL(fileURLWithPath: $0) }
     }
 
+    /// A file pushed out of the 20 most recent loses its Memoria per file.
     public func opened(_ file: URL) {
         let path = file.standardizedFileURL.path
-        store.set(Array(([path] + paths.filter { $0 != path }).prefix(20)), forKey: Self.key)
+        let all = [path] + paths.filter { $0 != path }
+        store.set(Array(all.prefix(20)), forKey: Self.key)
+        for dropped in all.dropFirst(20) { MemoriaPerFile(store: store).forget(URL(fileURLWithPath: dropped)) }
     }
 
     /// Drops the file and its Memoria per file; it comes back only when opened again.

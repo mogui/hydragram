@@ -36,6 +36,17 @@ final class FileRecentiTests: XCTestCase {
         XCTAssertFalse(recenti.urls.contains(files[0]))
     }
 
+    func testAFileLeavingTheTwentyMostRecentIsForgottenByTheMemoriaPerFile() {
+        let store = InMemoryStore()
+        let recenti = FileRecenti(store: store)
+        let files = (1...21).map { URL(fileURLWithPath: "/Users/me/diagrams/\($0).mmd") }
+        MemoriaPerFile(store: store).setLayout(.sorgente, for: files[0])
+
+        files.forEach(recenti.opened)
+
+        XCTAssertEqual(MemoriaPerFile(store: store).layout(for: files[0]), .affiancato)
+    }
+
     func testRemovingAFileAlsoForgetsWhatWasRememberedForIt() {
         let store = InMemoryStore()
         let recenti = FileRecenti(store: store)

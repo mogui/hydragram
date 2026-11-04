@@ -21,8 +21,8 @@ export function mappa(container: HTMLElement) {
       await markmap.setData(root);
       if (fit) await markmap.fit();
     },
-    /** The whole Mappa as on screen (folded branches stay folded), without zoom and pan, in `tema`. */
-    svg(tema: Aspetto) {
+    /** The whole Mappa as on screen (folded branches stay folded), without zoom and pan, in `aspetto`. */
+    svg(aspetto: Aspetto) {
       const live = container.querySelector("svg")!;
       const content = live.querySelector<SVGGElement>(":scope > g")!;
       // Whole pixels, so the PNG has no half-covered edge.
@@ -35,7 +35,7 @@ export function mappa(container: HTMLElement) {
       clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
       // markmap's dark variables apply under `.markmap-dark`, an ancestor the standalone SVG lacks.
       const style = clone.querySelector("style");
-      if (tema === "scuro" && style) style.textContent = style.textContent!.replace(".markmap-dark .markmap{", ".markmap{");
+      if (aspetto === "scuro" && style) style.textContent = style.textContent!.replace(".markmap-dark .markmap{", ".markmap{");
       return new XMLSerializer().serializeToString(clone);
     },
     reset() {

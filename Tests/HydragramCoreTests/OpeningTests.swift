@@ -13,6 +13,10 @@ final class OpeningTests: XCTestCase {
         XCTAssertEqual(opened.content, "graph TD\nA-->B")
     }
 
+    func testExcalidrawContentThatIsNotBase64IsNeverWrittenAsAnEmptyFile() {
+        XCTAssertThrowsError(try Format.excalidraw.data(of: "not base64!"))
+    }
+
     func testMermaidExtensionIsCaseInsensitive() throws {
         XCTAssertEqual(try open("Diagram.MERMAID").format, .mermaid)
     }

@@ -1,9 +1,8 @@
+import { base64Of } from "./base64";
 import type { ExportArgs } from "./bridge";
 
 /** Fixed margin around the diagram, in SVG user units (px). */
 const margine = 16;
-
-const base64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
 
 // invert(93%) then hue-rotate(180deg), as matrices of the Filter Effects spec on sRGB channels 0-1: the dark DOT rule of the Anteprima.
 const invert = (c: number) => 0.93 - 0.86 * c;
@@ -69,14 +68,14 @@ async function rasterize(svg: string, width: number, height: number, scala: numb
 
 const svgNs = "http://www.w3.org/2000/svg";
 
-/** Background of the Anteprima per tema, used when the renderer draws none. */
+/** Background of the Anteprima per Aspetto, used when the renderer draws none. */
 const sfondoAnteprima = { chiaro: "#ffffff", scuro: "#282c34" };
 
 /** The renderer's own full-size background shape: Graphviz's graph polygon, D2's first rect. */
 const rendererBackground = (root: Element) => root.querySelector(":scope > g.graph > polygon:first-of-type, :scope > svg.d2-svg > rect:first-of-type");
 
 /** Opaque: one rect under the whole image, in the renderer's background colour if it has one. Transparent: no background at all. */
-function background(root: Element, size: { x: number; y: number; width: number; height: number }, { sfondoTrasparente, tema }: ExportArgs) {
+function background(root: Element, size: { x: number; y: number; width: number; height: number }, { sfondoTrasparente, aspetto }: ExportArgs) {
   const own = rendererBackground(root);
   const fill = own?.getAttribute("fill");
   if (sfondoTrasparente) {
@@ -84,7 +83,7 @@ function background(root: Element, size: { x: number; y: number; width: number; 
     return;
   }
   const rect = document.createElementNS(svgNs, "rect");
-  for (const [name, value] of Object.entries({ ...size, fill: fill && fill !== "none" ? fill : sfondoAnteprima[tema] })) rect.setAttribute(name, String(value));
+  for (const [name, value] of Object.entries({ ...size, fill: fill && fill !== "none" ? fill : sfondoAnteprima[aspetto] })) rect.setAttribute(name, String(value));
   root.prepend(rect);
 }
 
@@ -94,6 +93,6 @@ export async function exportImage(svg: string, args: ExportArgs): Promise<string
   const { root, size } = standalone(svg);
   background(root, size, args);
   const text = new XMLSerializer().serializeToString(root);
-  if (tipo === "svg") return base64(new TextEncoder().encode(text));
-  return base64(await rasterize(text, size.width, size.height, scala));
+  if (tipo === "svg") return base64Of(new TextEncoder().encode(text));
+  return base64Of(await rasterize(text, size.width, size.height, scala));
 }

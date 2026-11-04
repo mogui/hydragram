@@ -15,12 +15,18 @@ public final class Libreria {
         items = (try? Data(contentsOf: fileURL)).flatMap { try? Self.items(in: $0) } ?? []
     }
 
-    /// The items of a `.excalidrawlib` file not already in the Libreria (same id).
+    /// The items of a `.excalidrawlib` file not already in the Libreria (same id or same elements).
     public func newItems(in data: Data) throws -> [Item] {
         let file = try Self.items(in: data)
         guard !file.isEmpty else { throw InvalidLibraryFile() }
         var known = Set(items.compactMap { $0["id"] as? String })
-        return file.filter { known.insert($0["id"] as! String).inserted }
+        var knownElements = items.compactMap { $0["elements"] as? NSArray }
+        return file.filter { item in
+            let elements = item["elements"] as! NSArray
+            guard known.insert(item["id"] as! String).inserted, !knownElements.contains(elements) else { return false }
+            knownElements.append(elements)
+            return true
+        }
     }
 
     public func add(_ nuovi: [Item]) {

@@ -33,13 +33,17 @@ public enum Format: String, CaseIterable, Sendable {
 
     /// The Formato of a file name; the longest matching compound extension wins.
     init?(fileName: String) {
+        guard let match = Self.match(fileName: fileName) else { return nil }
+        self = match.format
+    }
+
+    /// The Formato of a file name and the extension that matched it (the longest compound one).
+    static func match(fileName: String) -> (format: Format, ext: String)? {
         let name = fileName.lowercased()
-        let match = Format.allCases
-            .flatMap { format in format.extensions.map { (format, $0) } }
-            .filter { name.hasSuffix(".\($0.1)") }
-            .max { $0.1.count < $1.1.count }
-        guard let match else { return nil }
-        self = match.0
+        return Format.allCases
+            .flatMap { format in format.extensions.map { (format: format, ext: $0) } }
+            .filter { name.hasSuffix(".\($0.ext)") }
+            .max { $0.ext.count < $1.ext.count }
     }
 
     /// The content of a file of this Formato as pushed to the Pagina Documento: the Sorgente (`nil` if not UTF-8),
@@ -48,8 +52,10 @@ public enum Format: String, CaseIterable, Sendable {
         self == .excalidraw ? data.base64EncodedString() : String(data: data, encoding: .utf8)
     }
 
-    /// The bytes written to the file for `content`.
-    public func data(of content: String) -> Data {
-        self == .excalidraw ? Data(base64Encoded: content) ?? Data() : Data(content.utf8)
+    /// The bytes written to the file for `content`; throws when an Excalidraw content is not base64.
+    public func data(of content: String) throws -> Data {
+        guard self == .excalidraw else { return Data(content.utf8) }
+        guard let data = Data(base64Encoded: content) else { throw CocoaError(.fileWriteUnknown) }
+        return data
     }
 }

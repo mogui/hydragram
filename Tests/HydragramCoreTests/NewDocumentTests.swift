@@ -20,7 +20,7 @@ final class NewDocumentTests: XCTestCase {
             XCTAssertFalse(sorgente.isEmpty, "\(format)")
             let reopened = try OpenedDocument(
                 fileURL: URL(fileURLWithPath: "/tmp/Senza titolo.\(format.primaryExtension)"),
-                data: format.data(of: sorgente)
+                data: try format.data(of: sorgente)
             )
             XCTAssertEqual(reopened.format, format)
             XCTAssertEqual(reopened.content, sorgente)

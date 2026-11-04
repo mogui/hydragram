@@ -45,7 +45,7 @@ public enum RenderOption: CaseIterable, Sendable {
         case .mermaidTema, .plantumlTema, .d2Tema: "tema"
         case .mermaidAspettoAMano, .plantumlAspettoAMano, .d2AspettoAMano: "aspettoAMano"
         case .mermaidMotoreDiLayout, .d2MotoreDiLayout, .dotMotoreDiLayout: "motoreDiLayout"
-        case .markdownAnteprima: "vista"
+        case .markdownAnteprima: "anteprimaMarkdown"
         case .markdownTema: "temaMarkdown"
         case .markdownEspansioneMappa: "espansioneMappa"
         case .excalidrawGriglia: "griglia"

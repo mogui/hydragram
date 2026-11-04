@@ -88,15 +88,18 @@ test("a Ricarica keeps the cursor and the scroll position and is not reported as
   const lines = Array.from({ length: 200 }, (_, i) => `N${i}-->N${i + 1}`);
   await load(page, "mermaid", ["graph TD", ...lines].join("\n"));
   await page.getByText("N0-->N1", { exact: true }).click();
-  await page.keyboard.press("Home");
   const scroller = page.locator(".cm-scroller");
-  await scroller.evaluate((el) => (el.scrollTop = 1500));
-  const scrollTop = await scroller.evaluate((el) => el.scrollTop);
-
   const reloaded = ["graph TD", ...lines.slice(0, 150), "Changed-->Line", ...lines.slice(151)].join("\n");
-  await reload(page, reloaded, [152]);
 
-  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrollTop);
+  // Home, scroll and Ricarica in the same frame: the cursor's pending scrollIntoView must not win over the scroll position.
+  await scroller.evaluate((el, reloaded) => {
+    el.querySelector(".cm-content")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
+    el.scrollTop = 1500;
+    (window as any).hydragram.reload({ content: reloaded, changedLines: [152] });
+  }, reloaded);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(1500);
   expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ type: "contentChanged" }));
   await page.keyboard.type("X");
   await expect.poll(() => sentToHost(page)).toContainEqual({
@@ -525,7 +528,10 @@ test("relative images load from the Documento's folder and remote images show th
   await load(
     page,
     "markdown",
-    '![logo](img/logo%20uno.png)\n\n<img src="../altro.svg" alt="html">\n\n![remoto](https://example.com/x.png)',
+    '![logo](img/logo%20uno.png)\n\n<img src="../altro.svg" alt="html">\n\n![remoto](https://example.com/x.png)\n\n' +
+      '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" srcset="https://example.com/srcset.png 2x" alt="srcset">\n\n' +
+      '<div style="background: url(https://example.com/style.gif); height: 10px">sfondo</div>',
+
     "affiancato",
     "file:///tmp/docs/",
   );
@@ -535,7 +541,20 @@ test("relative images load from the Documento's folder and remote images show th
   await expect(testo.getByRole("img", { name: "html" })).toHaveAttribute("src", "app://file/tmp/altro.svg");
   await expect(testo.getByRole("img", { name: "remoto" })).toHaveCount(0);
   await expect(testo).toContainText("remoto");
+  await expect(testo).toContainText("sfondo");
+  await page.waitForTimeout(500);
   expect(richieste.filter((url) => url.includes("example.com"))).toEqual([]);
+});
+
+test("after the first save the relative images of a new Markdown Documento load from its folder", async ({ page }) => {
+  await openWithStubHost(page);
+  await load(page, "markdown", "![logo](img/logo.png)\n\nTesto");
+  await expect(anteprima(page)).toContainText("Testo");
+
+  await page.evaluate(() => (window as any).hydragram.setFolder("file:///tmp/docs/"));
+
+  await expect(anteprima(page).getByRole("img", { name: "logo" })).toHaveAttribute("src", "app://file/tmp/docs/img/logo.png");
+  expect(await sentToHost(page)).not.toContainEqual(expect.objectContaining({ type: "contentChanged" }));
 });
 
 const paragrafi = Array.from({ length: 200 }, (_, i) => `Paragrafo ${i + 1}`).join("\n\n");
@@ -784,6 +803,25 @@ test("a change of Opzione di render highlights the written line and Cmd+Z undoes
   await expect.poll(() => lastContent(page)).toBe("flowchart TD\n  A --> B");
 });
 
+test("a change of Opzione di render keeps the cursor and the scroll position of the Sorgente", async ({ page }) => {
+  await openWithStubHost(page);
+  const righe = Array.from({ length: 300 }, (_, i) => `Riga ${i}`);
+  await load(page, "markdown", ["# Shop", ...righe].join("\n"), "sorgente");
+  const scroller = page.locator(".cm-scroller");
+  await scroller.evaluate((el) => (el.scrollTop = 4000));
+  await page.getByText("Riga 250", { exact: true }).click();
+  await page.keyboard.press("End");
+  const scrollTop = await scroller.evaluate((el) => el.scrollTop);
+
+  await setRenderOption(page, "espansioneMappa", "2");
+  await expect.poll(() => lastContent(page)).toContain("initialExpandLevel: 2");
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - scrollTop)).toBeLessThan(100);
+  await page.keyboard.type("X");
+  await expect.poll(() => lastContent(page)).toContain("Riga 250X\n");
+});
+
 test("a Mermaid Sorgente with the Opzioni di render written renders without error", async ({ page }) => {
   await openWithStubHost(page);
   await load(page, "mermaid", "flowchart TD\n  Alpha --> Beta");
@@ -797,9 +835,9 @@ test("a Mermaid Sorgente with the Opzioni di render written renders without erro
 });
 
 // Export: the page renders the current Sorgente again and resolves with the bytes, base64-encoded.
-type ExportArgs = { tipo: "png" | "svg"; scala?: number; sfondoTrasparente?: boolean; tema?: "chiaro" | "scuro" };
-const exportImage = (page: Page, { tipo, scala = 1, sfondoTrasparente = false, tema = "chiaro" }: ExportArgs) =>
-  page.evaluate((args) => (window as any).hydragram.export(args), { tipo, scala, sfondoTrasparente, tema }) as Promise<
+type ExportArgs = { tipo: "png" | "svg"; scala?: number; sfondoTrasparente?: boolean; aspetto?: "chiaro" | "scuro" };
+const exportImage = (page: Page, { tipo, scala = 1, sfondoTrasparente = false, aspetto = "chiaro" }: ExportArgs) =>
+  page.evaluate((args) => (window as any).hydragram.export(args), { tipo, scala, sfondoTrasparente, aspetto }) as Promise<
     { data: string } | { error: { line: number; message: string } }
   >;
 
@@ -918,14 +956,14 @@ for (const [format, content] of [
   });
 }
 
-test("an export uses the chosen tema, whatever the Aspetto of the Anteprima", async ({ page }) => {
+test("an export uses the chosen Aspetto, whatever the Aspetto of the Anteprima", async ({ page }) => {
   await openWithStubHost(page);
   await load(page, "mermaid", "graph TD\nAlfa-->Beta", "affiancato", null, "scuro");
   await expect(anteprima(page).locator("svg")).toContainText("Beta");
 
-  expect((await pngPixel(page, await exportedPng(page, { tema: "chiaro" }))).rgba).toEqual([255, 255, 255, 255]);
-  expect((await pngPixel(page, await exportedPng(page, { tema: "scuro" }))).rgba).toEqual([0x28, 0x2c, 0x34, 255]);
-  expect(await exportedSvg(page, { tema: "scuro" })).toContain("fill:#ccc");
+  expect((await pngPixel(page, await exportedPng(page, { aspetto: "chiaro" }))).rgba).toEqual([255, 255, 255, 255]);
+  expect((await pngPixel(page, await exportedPng(page, { aspetto: "scuro" }))).rgba).toEqual([0x28, 0x2c, 0x34, 255]);
+  expect(await exportedSvg(page, { aspetto: "scuro" })).toContain("fill:#ccc");
 });
 
 test("a dark Graphviz DOT export has the dark colours written in the SVG, without a CSS filter", async ({ page }) => {
@@ -933,8 +971,8 @@ test("a dark Graphviz DOT export has the dark colours written in the SVG, withou
   await load(page, "dot", "digraph {\n  Alfa -> Beta\n}");
   await expect(anteprima(page).locator("svg")).toContainText("Beta");
 
-  const svg = await exportedSvg(page, { tema: "scuro" });
-  const png = await exportedPng(page, { tema: "scuro" });
+  const svg = await exportedSvg(page, { aspetto: "scuro" });
+  const png = await exportedPng(page, { aspetto: "scuro" });
 
   expect(svg).not.toContain("filter");
   // White inverted at 93% is rgb(18, 18, 18); black becomes rgb(237, 237, 237).
@@ -1062,6 +1100,16 @@ test("setting the DOT rankdir inserts it after digraph {, with the statements' i
   await expect.poll(() => lastContent(page)).toBe('digraph G {\n  rankdir = "RL";\n  subgraph s { rankdir=LR }\n  a -> b\n}');
   await setRenderOption(page, "direzione", "TB");
   await expect.poll(() => lastContent(page)).toBe('digraph G {\n  rankdir = "TB";\n  subgraph s { rankdir=LR }\n  a -> b\n}');
+});
+
+test("DOT comments are neither read nor changed as Opzioni di render", async ({ page }) => {
+  await openWithStubHost(page);
+  const commentato = "digraph G {\n  // rankdir=LR era troppo largo\n  /* { layout=neato */\n# rankdir=BT\n  a -> b\n}";
+  await load(page, "dot", commentato);
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { direzione: "TB", motoreDiLayout: "dot" } });
+
+  await setRenderOption(page, "direzione", "RL");
+  await expect.poll(() => lastContent(page)).toBe(commentato.replace("digraph G {\n", "digraph G {\n  rankdir=RL\n"));
 });
 
 test("the DOT layout is inserted at the top, and resetting it to dot removes the line", async ({ page }) => {
@@ -1223,7 +1271,7 @@ test("an export has the Opzioni di render of the Anteprima applied", async ({ pa
 
 const mappa = (page: Page) => page.getByTestId("mappa");
 const loadMappa = (page: Page, content: string, aspetto = "chiaro") =>
-  load(page, "markdown", content, "affiancato", null, aspetto, { vista: "Mappa" });
+  load(page, "markdown", content, "affiancato", null, aspetto, { anteprimaMarkdown: "Mappa" });
 
 test("the Mappa of a Markdown Documento shows its headings and follows a Ricarica", async ({ page }) => {
   await openWithStubHost(page);
@@ -1245,7 +1293,7 @@ test("setting the Mappa expansion creates the markmap: frontmatter, changing it 
   await load(page, "markdown", "# Shop\n\n## Flusso");
   await expect.poll(() => lastRenderOptions(page)).toEqual({
     type: "renderOptions",
-    values: { espansioneMappa: "tutto", vista: "Anteprima testo", temaMarkdown: "Sistema" },
+    values: { espansioneMappa: "tutto", anteprimaMarkdown: "Anteprima testo", temaMarkdown: "Sistema" },
     disabled: {},
   });
 
@@ -1289,15 +1337,15 @@ test("Anteprima testo/Mappa and the Markdown theme change only the Anteprima: ne
   await openWithStubHost(page);
   await load(page, "markdown", "# Shop\n\n```js\nconst x = 1;\n```");
 
-  await setRenderOption(page, "vista", "Mappa");
+  await setRenderOption(page, "anteprimaMarkdown", "Mappa");
   await expect(mappa(page)).toContainText("Shop");
   await expect(anteprimaTesto(page)).toBeHidden();
   await setRenderOption(page, "temaMarkdown", "GitHub");
-  await setRenderOption(page, "vista", "Anteprima testo");
+  await setRenderOption(page, "anteprimaMarkdown", "Anteprima testo");
   await expect(anteprimaTesto(page)).toBeVisible();
   await expect(mappa(page)).toBeHidden();
 
-  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { vista: "Anteprima testo", temaMarkdown: "GitHub" } });
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { anteprimaMarkdown: "Anteprima testo", temaMarkdown: "GitHub" } });
   expect((await sentToHost(page)).filter((m: { type: string }) => m.type === "contentChanged")).toEqual([]);
   // GitHub: github-markdown-css and the matching highlight.js theme.
   await expect(anteprimaTesto(page)).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -1310,7 +1358,7 @@ test("a Markdown Documento opens with the Solo Anteprima settings the host remem
 
   await expect(anteprimaTesto(page)).toContainText("Shop");
   await expect(anteprimaTesto(page)).toHaveCSS("font-family", /Georgia/);
-  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { vista: "Anteprima testo", temaMarkdown: "Serif" } });
+  await expect.poll(() => lastRenderOptions(page)).toMatchObject({ values: { anteprimaMarkdown: "Anteprima testo", temaMarkdown: "Serif" } });
 });
 
 for (const [tema, sfondo, keyword] of [
@@ -1398,12 +1446,12 @@ test("a Mappa export is the whole Mappa with the branches expanded or collapsed 
   expect(await pngPixel(page, png)).toMatchObject({ width: Math.round(before.width * 2), height: Math.round(before.height * 2) });
 });
 
-test("a Mappa export in the dark tema has the dark Mappa colours and background", async ({ page }) => {
+test("a Mappa export in the dark Aspetto has the dark Mappa colours and background", async ({ page }) => {
   await openWithStubHost(page);
   await loadMappa(page, "# Shop\n\n## Flusso\n");
   await expect(mappa(page)).toContainText("Flusso");
 
-  const png = await exportedPng(page, { tema: "scuro" });
+  const png = await exportedPng(page, { aspetto: "scuro" });
   const textColour = await page.evaluate((svg) => {
     const host = document.createElement("div");
     host.innerHTML = svg;
@@ -1411,7 +1459,7 @@ test("a Mappa export in the dark tema has the dark Mappa colours and background"
     const colour = getComputedStyle(host.querySelector("svg")!).color;
     host.remove();
     return colour;
-  }, await exportedSvg(page, { tema: "scuro" }));
+  }, await exportedSvg(page, { aspetto: "scuro" }));
 
   expect((await pngPixel(page, png, 0, 0)).rgba).toEqual([0x28, 0x2c, 0x34, 255]);
   expect(textColour).toBe("rgb(238, 238, 238)");

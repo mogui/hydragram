@@ -55,6 +55,26 @@ final class LibreriaTests: XCTestCase {
         XCTAssertEqual(reopened.map { $0["status"] as? String }, ["unpublished", "unpublished"])
     }
 
+    func testReopeningTheSameVersion1LibraryFileAddsNothing() throws {
+        let v1 = try JSONSerialization.data(withJSONObject: [
+            "type": "excalidrawlib", "version": 1,
+            "library": [[["id": "r", "type": "rectangle", "x": 1.5]], [["id": "e", "type": "ellipse"]]],
+        ])
+        let libreria = Libreria(fileURL: file)
+        libreria.add(try libreria.newItems(in: v1))
+
+        XCTAssertEqual(try Libreria(fileURL: file).newItems(in: v1).count, 0)
+    }
+
+    func testItemWithTheSameElementsUnderANewIdIsNotNew() throws {
+        let libreria = Libreria(fileURL: file)
+        libreria.add(try libreria.newItems(in: libraryFile([item("a")])))
+        var copia = item("a")
+        copia["id"] = "a-copia"
+
+        XCTAssertEqual(try libreria.newItems(in: libraryFile([copia])).count, 0)
+    }
+
     func testChangeMadeInOneDocumentoReachesTheOthersAndIsKept() {
         let libreria = Libreria(fileURL: file)
         let finestraA = NSObject(), finestraB = NSObject()

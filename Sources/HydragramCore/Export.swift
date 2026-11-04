@@ -9,9 +9,7 @@ public enum TipoExport: String, CaseIterable, Sendable {
     /// extension; `incorporaScena` proposes the Excalidraw image variant (`.excalidraw.png`, `.excalidraw.svg`).
     public func nomeProposto(for fileURL: URL?, incorporaScena: Bool = false) -> String {
         var name = fileURL?.lastPathComponent ?? "Senza titolo"
-        if let ext = Format.allCases.flatMap(\.extensions).filter({ name.lowercased().hasSuffix(".\($0)") }).max(by: { $0.count < $1.count }) {
-            name.removeLast(ext.count + 1)
-        }
+        if let ext = Format.match(fileName: name)?.ext { name.removeLast(ext.count + 1) }
         return "\(name).\(incorporaScena ? "excalidraw." : "")\(rawValue)"
     }
 }
@@ -54,9 +52,9 @@ public struct ImpostazioniTipoExport: Equatable, Sendable {
     }
 }
 
-/// The last export settings, global: scale and transparent background per type, one tema also used by Copia Anteprima.
+/// The last export settings, global: scale and transparent background per type, one Aspetto also used by Copia Anteprima.
 public final class ImpostazioniExport {
-    private static let temaKey = "exportTema"
+    private static let aspettoKey = "exportAspetto"
     private let store: KeyValueStore
 
     public init(store: KeyValueStore) {
@@ -79,8 +77,8 @@ public final class ImpostazioniExport {
         }
     }
 
-    public var tema: Aspetto {
-        get { store.string(forKey: Self.temaKey).flatMap(Aspetto.init(rawValue:)) ?? .chiaro }
-        set { store.set(newValue.rawValue, forKey: Self.temaKey) }
+    public var aspetto: Aspetto {
+        get { store.string(forKey: Self.aspettoKey).flatMap(Aspetto.init(rawValue:)) ?? .chiaro }
+        set { store.set(newValue.rawValue, forKey: Self.aspettoKey) }
     }
 }

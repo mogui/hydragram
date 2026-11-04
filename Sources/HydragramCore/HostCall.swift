@@ -24,6 +24,11 @@ public enum HostCall {
         return "window.hydragram.load(Object.assign(\(jsonLiteral(args)), {libreria: \(jsonLiteral(json: libreria))}));"
     }
 
+    /// The folder of the file a Documento without a file was first saved as, on which relative links and images resolve.
+    public static func setFolder(fileURL: URL) -> String {
+        "window.hydragram.setFolder(\(jsonLiteral(json: [fileURL.deletingLastPathComponent().absoluteString]))[0]);"
+    }
+
     public static func setLayout(_ layout: Layout) -> String {
         "window.hydragram.setLayout(\"\(layout.rawValue)\");"
     }
@@ -55,10 +60,10 @@ public enum HostCall {
 
     /// Body for `callAsyncJavaScript`: resolves with `{data}` (byte esportati, base64) or `{error: {line, message}}`.
     /// `soloSelezione` exports only the selected Excalidraw elements.
-    public static func export(_ tipo: TipoExport, _ impostazioni: ImpostazioniTipoExport, tema: Aspetto, soloSelezione: Bool = false) -> String {
-        struct Args: Encodable { let tipo: String; let scala: Int; let sfondoTrasparente: Bool; let tema: String; let incorporaScena: Bool; let soloSelezione: Bool }
+    public static func export(_ tipo: TipoExport, _ impostazioni: ImpostazioniTipoExport, aspetto: Aspetto, soloSelezione: Bool = false) -> String {
+        struct Args: Encodable { let tipo: String; let scala: Int; let sfondoTrasparente: Bool; let aspetto: String; let incorporaScena: Bool; let soloSelezione: Bool }
         let args = Args(
-            tipo: tipo.rawValue, scala: impostazioni.scala, sfondoTrasparente: impostazioni.sfondoTrasparente, tema: tema.rawValue,
+            tipo: tipo.rawValue, scala: impostazioni.scala, sfondoTrasparente: impostazioni.sfondoTrasparente, aspetto: aspetto.rawValue,
             incorporaScena: impostazioni.incorporaScena, soloSelezione: soloSelezione
         )
         return "return await window.hydragram.export(\(jsonLiteral(args)));"

@@ -10,7 +10,7 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "svg"]
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-        guard let url = task.request.url else { return }
+        guard let url = task.request.url else { return task.didFailWithError(URLError(.badURL)) }
         let fileURL: URL
         let allowed: Bool
         if url.host == "file" {
@@ -18,7 +18,7 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
             allowed = Self.imageExtensions.contains(fileURL.pathExtension.lowercased())
         } else {
             fileURL = root.appendingPathComponent(url.path).standardizedFileURL
-            allowed = fileURL.path.hasPrefix(root.standardizedFileURL.path)
+            allowed = fileURL.path.hasPrefix(root.standardizedFileURL.path + "/")
         }
         guard allowed, let data = try? Data(contentsOf: fileURL) else {
             task.didFailWithError(URLError(.fileDoesNotExist))

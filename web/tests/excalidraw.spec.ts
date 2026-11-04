@@ -293,7 +293,7 @@ test("a Libreria changed in another Documento replaces the panel without being s
 /** Byte esportati by the page for the host, as `window.hydragram.export` resolves them. */
 async function exported(page: Page, args: object) {
   const result = await page.evaluate(
-    (args) => (window as any).hydragram.export({ scala: 1, sfondoTrasparente: false, tema: "chiaro", incorporaScena: false, soloSelezione: false, ...args }),
+    (args) => (window as any).hydragram.export({ scala: 1, sfondoTrasparente: false, aspetto: "chiaro", incorporaScena: false, soloSelezione: false, ...args }),
     args,
   );
   return Buffer.from(result.data, "base64");
@@ -334,9 +334,13 @@ test("an export without Incorpora scena is a plain image without the scene", asy
   expect(() => sceneOfPng(png)).toThrow();
 });
 
-test("the page tells the host how many elements are selected, and Solo selezione exports only those", async ({ page }) => {
+test("the page tells the host how many elements are selected, and Solo selezione exports only those, with their bound text", async ({ page }) => {
   await openWithStubHost(page);
-  await load(page, scena([{ ...rettangolo("scelto", 200), y: 200 }, { ...rettangolo("escluso", 500), y: 200 }]));
+  const etichetta = {
+    id: "etichetta", type: "text", x: 230, y: 220, width: 40, height: 20, version: 1, versionNonce: 1,
+    text: "Ciao", originalText: "Ciao", fontSize: 16, fontFamily: 1, textAlign: "center", verticalAlign: "middle", containerId: "scelto",
+  };
+  await load(page, scena([{ ...rettangolo("scelto", 200), y: 200, boundElements: [{ id: "etichetta", type: "text" }] }, etichetta, { ...rettangolo("escluso", 500), y: 200 }]));
   await loaded(page);
   const canvas = page.locator(".excalidraw canvas.interactive");
   const box = (await canvas.boundingBox())!;
@@ -349,9 +353,9 @@ test("the page tells the host how many elements are selected, and Solo selezione
   await expect.poll(async () => (await selections(page)).at(-1)).toEqual({ type: "selezione", elementi: 1 });
   expect(await sceneChanges(page)).toBe(0);
   const svg = (await exported(page, { tipo: "svg", incorporaScena: true, soloSelezione: true })).toString("utf8");
-  expect(ids(sceneOfSvg(svg))).toEqual(["scelto"]);
+  expect(ids(sceneOfSvg(svg))).toEqual(["scelto", "etichetta"]);
   const tutto = (await exported(page, { tipo: "svg", incorporaScena: true })).toString("utf8");
-  expect(ids(sceneOfSvg(tutto))).toEqual(["scelto", "escluso"]);
+  expect(ids(sceneOfSvg(tutto))).toEqual(["scelto", "etichetta", "escluso"]);
 
   await page.mouse.click(box.x + 700, box.y + 500);
 

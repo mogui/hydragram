@@ -18,7 +18,7 @@ interface Declaration {
   list?: { open: number; close: number };
 }
 
-/** Declarations of `name` at the top level of the first graph (subgraphs excluded); the last one wins. */
+/** Declarations of `name` at the top level of the first graph (subgraphs and comments excluded); the last one wins. */
 function declarations(text: string, name: string): Declaration[] {
   const head = text.match(header);
   if (!head) return [];
@@ -32,6 +32,17 @@ function declarations(text: string, name: string): Declaration[] {
     if (inString) {
       if (c === "\\") i++;
       else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === "/" && text[i + 1] === "*") {
+      i = text.indexOf("*/", i + 2);
+      if (i < 0) break;
+      i++;
+      continue;
+    }
+    if ((c === "/" && text[i + 1] === "/") || (c === "#" && /^[ \t]*$/.test(text.slice(text.lastIndexOf("\n", i - 1) + 1, i)))) {
+      i = text.indexOf("\n", i);
+      if (i < 0) break;
       continue;
     }
     if (depth === 1 && c === name[0]) {

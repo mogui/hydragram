@@ -1,3 +1,4 @@
+import { base64Of, bytesOf } from "./base64";
 import {
   CaptureUpdateAction,
   Excalidraw,
@@ -46,16 +47,6 @@ interface Callbacks {
 }
 
 const theme = (aspetto: Aspetto) => (aspetto === "scuro" ? "dark" : "light");
-
-function bytesOf(base64: string) {
-  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-}
-
-function base64Of(bytes: Uint8Array) {
-  let binary = "";
-  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  return btoa(binary);
-}
 
 async function image(variant: "svg" | "png", { elements, appState, files }: Parameters<typeof exportToSvg>[0]) {
   if (variant === "svg") return base64Of(new TextEncoder().encode((await exportToSvg({ elements, appState, files })).outerHTML));
@@ -145,14 +136,18 @@ export async function openCanvas(
       if (variant === "json") return base64Of(new TextEncoder().encode(serializeAsJSON(elements, current, files, "local")));
       return image(variant, { elements, appState: current, files });
     },
-    export({ tipo, scala, sfondoTrasparente, tema, incorporaScena, soloSelezione }) {
+    export({ tipo, scala, sfondoTrasparente, aspetto, incorporaScena, soloSelezione }) {
       const state = api.getAppState();
-      const elements = api.getSceneElements().filter((element) => !soloSelezione || state.selectedElementIds[element.id]);
+      // Text bound to a selected shape or arrow is not in the selection, but belongs to it (as upstream's includeBoundTextElement).
+      const selected = (id: string | null) => !!id && state.selectedElementIds[id];
+      const elements = api
+        .getSceneElements()
+        .filter((element) => !soloSelezione || selected(element.id) || ("containerId" in element && selected(element.containerId)));
       const appState = {
         ...state,
         exportScale: scala,
         exportBackground: !sfondoTrasparente,
-        exportWithDarkMode: tema === "scuro",
+        exportWithDarkMode: aspetto === "scuro",
         exportEmbedScene: incorporaScena,
       };
       return image(tipo, { elements, appState, files: api.getFiles() });

@@ -3,6 +3,7 @@
 // in an 11 MB JS bundle). The WASM runs on the main thread: in a WebKit worker it overflows the stack.
 import "../node_modules/@d2lang/d2/dist/node-esm/wasm_exec.js";
 import wasmUrl from "../node_modules/@d2lang/d2/dist/node-esm/d2.wasm?url";
+import { bytesOf } from "./base64";
 import type { Renderer } from "./renderers";
 
 type D2Wasm = { compile(json: string): string; render(json: string): string };
@@ -42,7 +43,7 @@ export const renderD2: Renderer = async (sorgente, _opzioni, aspetto) => {
     const { darkThemeID, ...renderOptions } = compiled.renderOptions;
     if (aspetto === "scuro") renderOptions.themeID = darkThemeID ?? darkMauve;
     const base64 = call(await d2.render(JSON.stringify({ diagram: compiled.diagram, options: { ...renderOptions, noXMLTag: true } })));
-    return { svg: new TextDecoder().decode(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))) };
+    return { svg: new TextDecoder().decode(bytesOf(base64)) };
   } catch (error) {
     return { error: firstError(String((error as Error).message ?? error)) };
   }

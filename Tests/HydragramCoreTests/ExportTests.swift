@@ -8,7 +8,7 @@ final class ExportTests: XCTestCase {
         let impostazioni = ImpostazioniExport(store: InMemoryStore())
         XCTAssertEqual(impostazioni[.png], ImpostazioniTipoExport(scala: 2, sfondoTrasparente: false))
         XCTAssertEqual(impostazioni[.svg].sfondoTrasparente, false)
-        XCTAssertEqual(impostazioni.tema, .chiaro)
+        XCTAssertEqual(impostazioni.aspetto, .chiaro)
     }
 
     func testScaleAndTransparentBackgroundAreRememberedPerExportType() {
@@ -31,8 +31,8 @@ final class ExportTests: XCTestCase {
 
     func testTheTemaIsOneGlobalValue() {
         let store = InMemoryStore()
-        ImpostazioniExport(store: store).tema = .scuro
-        XCTAssertEqual(ImpostazioniExport(store: store).tema, .scuro)
+        ImpostazioniExport(store: store).aspetto = .scuro
+        XCTAssertEqual(ImpostazioniExport(store: store).aspetto, .scuro)
     }
 
     func testTheProposedNameIsTheFileNameWithTheExportExtension() {
@@ -79,7 +79,7 @@ final class ExportTests: XCTestCase {
     func testExportAsksThePageForTheChosenTypeAndSettings() throws {
         let context = JSContext()!
         context.evaluateScript("var window = { hydragram: { export: async function (a) { return { data: JSON.stringify(a) }; } } };")
-        let body = HostCall.export(.png, ImpostazioniTipoExport(scala: 3, sfondoTrasparente: true), tema: .scuro)
+        let body = HostCall.export(.png, ImpostazioniTipoExport(scala: 3, sfondoTrasparente: true), aspetto: .scuro)
         context.evaluateScript("(async function () { \(body) })().then(function (r) { window.result = r.data; });")
         XCTAssertNil(context.exception)
         let json = try XCTUnwrap(context.evaluateScript("window.result").toString())
@@ -87,7 +87,7 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(args["tipo"] as? String, "png")
         XCTAssertEqual(args["scala"] as? Int, 3)
         XCTAssertEqual(args["sfondoTrasparente"] as? Bool, true)
-        XCTAssertEqual(args["tema"] as? String, "scuro")
+        XCTAssertEqual(args["aspetto"] as? String, "scuro")
         XCTAssertEqual(args["incorporaScena"] as? Bool, false)
         XCTAssertEqual(args["soloSelezione"] as? Bool, false)
     }
@@ -96,7 +96,7 @@ final class ExportTests: XCTestCase {
         let context = JSContext()!
         context.evaluateScript("var window = { hydragram: { export: async function (a) { return { data: JSON.stringify(a) }; } } };")
         let impostazioni = ImpostazioniTipoExport(scala: 1, sfondoTrasparente: false, incorporaScena: true)
-        let body = HostCall.export(.svg, impostazioni, tema: .chiaro, soloSelezione: true)
+        let body = HostCall.export(.svg, impostazioni, aspetto: .chiaro, soloSelezione: true)
         context.evaluateScript("(async function () { \(body) })().then(function (r) { window.result = r.data; });")
         XCTAssertNil(context.exception)
         let json = try XCTUnwrap(context.evaluateScript("window.result").toString())

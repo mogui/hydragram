@@ -9,7 +9,7 @@ body { display: flex; }
 .riga-cambiata { background: rgba(255, 196, 0, 0.25); }
 body[data-layout="anteprima"] .sorgente, body[data-layout="sorgente"] .anteprima, body[data-layout="sorgente"] .anteprima-testo, body[data-layout="sorgente"] .mappa { display: none; }
 body[data-layout="anteprima"] .anteprima, body[data-layout="anteprima"] .anteprima-testo, body[data-layout="anteprima"] .mappa { border-left: 0; }
-body[data-vista="mappa"] .anteprima-testo, body[data-vista="testo"] .mappa { display: none; }
+body[data-anteprima-markdown="mappa"] .anteprima-testo, body[data-anteprima-markdown="testo"] .mappa { display: none; }
 .mappa { flex: 1; min-width: 0; height: 100%; border-left: 1px solid #ddd; background: #fff; }
 .mappa > svg { width: 100%; height: 100%; display: block; }
 .anteprima-testo { flex: 1; min-width: 0; height: 100%; overflow: auto; box-sizing: border-box; padding: 16px 32px; border-left: 1px solid #ddd; }
@@ -63,8 +63,8 @@ body[data-aspetto="scuro"] .anteprima, body[data-aspetto="scuro"] .mappa { borde
 /* PDF and print of the Anteprima testo: only it, at its whole length, paginated by the print. */
 @media print {
   html, body { height: auto; }
-  body[data-vista="testo"]:has(> .anteprima-testo) { display: block; background: none; }
-  body[data-vista="testo"]:has(> .anteprima-testo) .sorgente, body[data-vista="testo"]:has(> .anteprima-testo) .anteprima, body[data-vista="testo"]:has(> .anteprima-testo) .mappa { display: none !important; }
-  body[data-vista="testo"]:has(> .anteprima-testo) .anteprima-testo { display: block !important; height: auto; overflow: visible; border: 0; }
+  body[data-anteprima-markdown="testo"]:has(> .anteprima-testo) { display: block; background: none; }
+  body[data-anteprima-markdown="testo"]:has(> .anteprima-testo) .sorgente, body[data-anteprima-markdown="testo"]:has(> .anteprima-testo) .anteprima, body[data-anteprima-markdown="testo"]:has(> .anteprima-testo) .mappa { display: none !important; }
+  body[data-anteprima-markdown="testo"]:has(> .anteprima-testo) .anteprima-testo { display: block !important; height: auto; overflow: visible; border: 0; }
   .anteprima-testo .diagramma, .anteprima-testo pre, .anteprima-testo img { break-inside: avoid; }
 }

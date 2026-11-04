@@ -87,16 +87,3 @@ final class DocumentController: NSDocumentController {
         }
     }
 }
-
-private extension Format {
-    var displayName: String {
-        switch self {
-        case .excalidraw: "Excalidraw"
-        case .plantuml: "PlantUML"
-        case .mermaid: "Mermaid"
-        case .d2: "D2"
-        case .dot: "Graphviz DOT"
-        case .markdown: "Markdown"
-        }
-    }
-}

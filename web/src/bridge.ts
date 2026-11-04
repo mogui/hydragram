@@ -3,7 +3,8 @@ export type PageMessage =
   | { type: "contentChanged"; content: string }
   | { type: "renderState"; ok: true }
   | { type: "renderState"; ok: false; line: number; message: string }
-  /** A link clicked in the Anteprima testo: `web` for any non-file URL, `file` (a `file://` URL) for local links. */
+  /** A link clicked in the Anteprima testo: `web` for any non-file URL, `file` (a `file://` URL) for local links.
+   *  The host tells a Documento (a supported Formato) from a Libreria file and from other files (`LinkDestination`). */
   | { type: "openLink"; kind: "web" | "file"; url: string }
   /** Current Opzioni di render read from the Sorgente; `disabled` maps an option to the note shown instead of its control. */
   | { type: "renderOptions"; values: Record<string, string | boolean>; disabled: Record<string, string> }
@@ -28,7 +29,7 @@ export interface LoadArgs {
   /** `file://` URL of the Documento's folder, ending in `/`; `null` for a Documento without a file. */
   folder: string | null;
   aspetto: Aspetto;
-  /** Solo Anteprima settings of the file that differ from their default, by option id (Markdown `vista`, `temaMarkdown`). */
+  /** Solo Anteprima settings of the file that differ from their default, by option id (Markdown `anteprimaMarkdown`, `temaMarkdown`). */
   soloAnteprima: Record<string, string>;
   /** Excalidraw: the global Libreria, as v2 library items (`[]` for other Formati). */
   libreria: unknown[];
@@ -56,7 +57,7 @@ export interface ExportArgs {
   /** PNG only: 1, 2 or 3. */
   scala: number;
   sfondoTrasparente: boolean;
-  tema: Aspetto;
+  aspetto: Aspetto;
   /** Excalidraw only: the scene embedded in the image (`.excalidraw.png`/`.excalidraw.svg`). */
   incorporaScena: boolean;
   /** Excalidraw only: only the selected elements. */
@@ -73,6 +74,8 @@ declare global {
       load(args: LoadArgs): void;
       reload(args: ReloadArgs): void;
       setLayout(layout: Layout): void;
+      /** The folder of the file a Documento without a file was saved as (`file://` URL ending in `/`). */
+      setFolder(folder: string): void;
       setRenderOption(args: RenderOptionArgs): void;
       setAspetto(aspetto: Aspetto): void;
       export(args: ExportArgs): Promise<ExportResult>;
