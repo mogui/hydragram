@@ -25,6 +25,7 @@ build: web/node_modules
 	cp -R web/dist $(APP)/Contents/Resources/web
 	cp -R Resources/templates $(APP)/Contents/Resources/templates
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
+	cp -R Resources/en.lproj Resources/it.lproj $(APP)/Contents/Resources/
 	codesign --force --sign - $(APP)
 
 test: setup build

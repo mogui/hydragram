@@ -266,7 +266,7 @@ test("adding the selection to the Libreria sends the whole Libreria to the host,
   await page.keyboard.press("Meta+a");
 
   await canvas.click({ button: "right", position: { x: 60, y: 40 } });
-  await page.getByText("Aggiungi alla libreria").click();
+  await page.getByText("Add to library").click();
 
   await expect.poll(async () => (await libreriaChanges(page)).at(-1)?.items.length).toBe(2);
   const items = (await libreriaChanges(page)).at(-1).items;
@@ -360,4 +360,20 @@ test("the page tells the host how many elements are selected, and Solo selezione
   await page.mouse.click(box.x + 700, box.y + 500);
 
   await expect.poll(async () => (await selections(page)).at(-1)).toEqual({ type: "selezione", elementi: 0 });
+});
+
+test.describe("on an Italian Mac", () => {
+  test.use({ locale: "it-IT" });
+
+  test("Excalidraw speaks Italian", async ({ page }) => {
+    await openWithStubHost(page);
+    await load(page, scena([rettangolo("pieno")]), "chiaro");
+    await loaded(page);
+    const canvas = page.locator(".excalidraw canvas.interactive");
+    await canvas.click({ position: { x: 600, y: 400 } });
+    await page.keyboard.press("Meta+a");
+    await canvas.click({ button: "right", position: { x: 60, y: 40 } });
+
+    await expect(page.getByText("Aggiungi alla libreria")).toBeVisible();
+  });
 });

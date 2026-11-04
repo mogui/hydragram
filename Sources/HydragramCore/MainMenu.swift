@@ -26,28 +26,28 @@ public enum MainMenu {
         MenuSection(title: "Hydragram", entries: [
             .command(.impostaAppPredefinita), .command(.controlloAggiornamenti), .command(.controllaAggiornamentiOra), .separator, .quit,
         ]),
-        MenuSection(title: "File", entries: [
+        MenuSection(title: loc("File"), entries: [
             .command(.nuovoDocumento), .command(.apri), .close, .command(.salva), .command(.salvaConNome), .command(.ricaricaDaDisco), .separator,
             .command(.esporta(.png)), .command(.esporta(.svg)), .command(.esporta(.pdf)), .command(.copiaAnteprima), .separator,
             .command(.mostraNelFinder), .command(.copiaPercorso), .command(.rimuoviDaiFileRecenti), .separator,
             .print,
         ]),
-        MenuSection(title: "Modifica", entries: [.undo, .redo, .separator, .cut, .copy, .paste, .selectAll]),
-        MenuSection(title: "Vista", entries: [
+        MenuSection(title: loc("Modifica"), entries: [.undo, .redo, .separator, .cut, .copy, .paste, .selectAll]),
+        MenuSection(title: loc("Vista"), entries: [
             .palette, .paletteCommands, .separator,
             .command(.layoutAnteprima), .command(.layoutAffiancato), .command(.layoutSorgente), .command(.layoutSuccessivo),
             .separator,
             .command(.aspettoSistema), .command(.aspettoChiaro), .command(.aspettoScuro),
-            .submenu("Editor", TemaEditor.allCases.map { .command(.temaEditor($0)) } + [.separator]
+            .submenu(loc("Editor"), TemaEditor.allCases.map { .command(.temaEditor($0)) } + [.separator]
                 + SceltaAspettoEditor.allCases.map { .command(.aspettoEditor($0)) }),
             .separator,
-            .submenu("Opzioni di render", [.command(.opzioniDiRender), .separator] + Format.allCases.filter { !$0.renderOptions.isEmpty }.map { format in
+            .submenu(loc("Opzioni di render"), [.command(.opzioniDiRender), .separator] + Format.allCases.filter { !$0.renderOptions.isEmpty }.map { format in
                 .submenu(format.displayName, format.renderOptions.map { option in
                     .submenu(option.title, option.values.map { .command(.renderOption(option, $0)) })
                 })
             }),
         ]),
-        MenuSection(title: "Finestra", entries: [.minimize]),
+        MenuSection(title: loc("Finestra"), entries: [.minimize]),
     ]
 }
 
@@ -74,18 +74,18 @@ extension MenuEntry {
     public var title: String {
         switch self {
         case .command(let command): command.title
-        case .palette: "Palette comandi"
-        case .paletteCommands: "Comandi"
-        case .quit: "Esci da Hydragram"
-        case .close: "Chiudi"
-        case .print: "Stampa..."
-        case .undo: "Annulla"
-        case .redo: "Ripeti"
-        case .cut: "Taglia"
-        case .copy: "Copia"
-        case .paste: "Incolla"
-        case .selectAll: "Seleziona tutto"
-        case .minimize: "Riduci a icona"
+        case .palette: loc("Palette comandi")
+        case .paletteCommands: loc("Comandi")
+        case .quit: loc("Esci da Hydragram")
+        case .close: loc("Chiudi")
+        case .print: loc("Stampa...")
+        case .undo: loc("Annulla")
+        case .redo: loc("Ripeti")
+        case .cut: loc("Taglia")
+        case .copy: loc("Copia")
+        case .paste: loc("Incolla")
+        case .selectAll: loc("Seleziona tutto")
+        case .minimize: loc("Riduci a icona")
         case .separator: ""
         case .submenu(let title, _): title
         }

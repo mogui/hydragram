@@ -101,7 +101,8 @@ export async function openCanvas(
           initialData: { elements, appState: { ...appState, theme: theme(current) }, files },
           excalidrawAPI: resolve,
           theme: theme(current),
-          langCode: "it-IT",
+          // The language of the Mac, as the app: Italian, otherwise English.
+          langCode: navigator.language.startsWith("it") ? "it-IT" : "en",
           UIOptions: { canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false } },
           onLibraryChange: (items) => {
             if (!applyingLibreria) callbacks.onLibreriaChanged(JSON.parse(JSON.stringify(items)));

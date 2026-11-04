@@ -40,7 +40,7 @@ final class PalettePanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, N
         contentView = background
 
         field.stringValue = query
-        field.placeholderString = "Cerca File recenti, oppure > per i comandi"
+        field.placeholderString = loc("Cerca File recenti, oppure > per i comandi")
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -109,8 +109,8 @@ final class PalettePanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, N
         let items = results(field.stringValue)
         let files = items.filter { if case .file = $0 { true } else { false } }
         let commands = items.filter { if case .command = $0 { true } else { false } }
-        rows = (files.isEmpty ? [] : [.header("File recenti")] + files.map(Row.item))
-            + (commands.isEmpty ? [] : [.header("Comandi")] + commands.map(Row.item))
+        rows = (files.isEmpty ? [] : [.header(loc("File recenti"))] + files.map(Row.item))
+            + (commands.isEmpty ? [] : [.header(loc("Comandi"))] + commands.map(Row.item))
         table.reloadData()
         select(rows.firstIndex { if case .item = $0 { true } else { false } })
 

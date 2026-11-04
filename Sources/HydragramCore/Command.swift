@@ -31,31 +31,31 @@ extension Command {
     /// The name shown in the Palette comandi and in the menu.
     public var title: String {
         switch self {
-        case .layoutAnteprima: "Layout: Solo Anteprima"
-        case .layoutAffiancato: "Layout: Affiancato"
-        case .layoutSorgente: "Layout: Solo Sorgente"
-        case .layoutSuccessivo: "Layout: Successivo"
-        case .salva: "Salva"
-        case .salvaConNome: "Salva con nome..."
-        case .ricaricaDaDisco: "Ricarica da disco"
-        case .esporta(let tipo): "Esporta \(tipo.rawValue.uppercased())..."
-        case .copiaAnteprima: "Copia Anteprima"
-        case .nuovoDocumento: "Nuovo Documento..."
-        case .apri: "Apri..."
-        case .mostraNelFinder: "Mostra nel Finder"
-        case .copiaPercorso: "Copia percorso del file"
-        case .rimuoviDaiFileRecenti: "Rimuovi dai File recenti"
-        case .impostaAppPredefinita: "Imposta Hydragram come app predefinita..."
-        case .controlloAggiornamenti: "Controlla aggiornamenti: attivo/disattivo"
-        case .controllaAggiornamentiOra: "Controlla aggiornamenti ora"
-        case .aspettoSistema: "Aspetto Anteprima: Sistema"
-        case .aspettoChiaro: "Aspetto Anteprima: Chiaro"
-        case .aspettoScuro: "Aspetto Anteprima: Scuro"
-        case .aspettoEditor(.anteprima): "Aspetto editor: Come l'Anteprima"
-        case .aspettoEditor(.chiaro): "Aspetto editor: Chiaro"
-        case .aspettoEditor(.scuro): "Aspetto editor: Scuro"
-        case .temaEditor(let tema): "Tema editor: \(tema.displayName)"
-        case .opzioniDiRender: "Opzioni di render"
+        case .layoutAnteprima: loc("Layout: Solo Anteprima")
+        case .layoutAffiancato: loc("Layout: Affiancato")
+        case .layoutSorgente: loc("Layout: Solo Sorgente")
+        case .layoutSuccessivo: loc("Layout: Successivo")
+        case .salva: loc("Salva")
+        case .salvaConNome: loc("Salva con nome...")
+        case .ricaricaDaDisco: loc("Ricarica da disco")
+        case .esporta(let tipo): loc("Esporta %@...", tipo.rawValue.uppercased())
+        case .copiaAnteprima: loc("Copia Anteprima")
+        case .nuovoDocumento: loc("Nuovo Documento...")
+        case .apri: loc("Apri...")
+        case .mostraNelFinder: loc("Mostra nel Finder")
+        case .copiaPercorso: loc("Copia percorso del file")
+        case .rimuoviDaiFileRecenti: loc("Rimuovi dai File recenti")
+        case .impostaAppPredefinita: loc("Imposta Hydragram come app predefinita...")
+        case .controlloAggiornamenti: loc("Controlla aggiornamenti: attivo/disattivo")
+        case .controllaAggiornamentiOra: loc("Controlla aggiornamenti ora")
+        case .aspettoSistema: loc("Aspetto Anteprima: Sistema")
+        case .aspettoChiaro: loc("Aspetto Anteprima: Chiaro")
+        case .aspettoScuro: loc("Aspetto Anteprima: Scuro")
+        case .aspettoEditor(.anteprima): loc("Aspetto editor: Come l'Anteprima")
+        case .aspettoEditor(.chiaro): loc("Aspetto editor: Chiaro")
+        case .aspettoEditor(.scuro): loc("Aspetto editor: Scuro")
+        case .temaEditor(let tema): loc("Tema editor: %@", tema.displayName)
+        case .opzioniDiRender: loc("Opzioni di render")
         case .renderOption(let option, let value): "\(option.title): \(value.title)"
         }
     }

@@ -50,6 +50,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         )
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
+        // The title bar shows the window background: the paper of the app icon.
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = .carta
         // Banners sit under the title bar; the cassetto sits right of the Pagina Documento and pushes it when shown.
         let documento = NSStackView(views: [webView, renderOptionsDrawer])
         documento.orientation = .horizontal
@@ -133,9 +136,9 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         layoutControl.segmentCount = Self.segments.count
         layoutControl.trackingMode = .selectOne
         let symbols: [Layout: (String, String)] = [
-            .sorgente: ("doc.plaintext", "Solo Sorgente"),
-            .affiancato: ("rectangle.split.2x1", "Affiancato"),
-            .anteprima: ("eye", "Solo Anteprima"),
+            .sorgente: ("doc.plaintext", loc("Solo Sorgente")),
+            .affiancato: ("rectangle.split.2x1", loc("Affiancato")),
+            .anteprima: ("eye", loc("Solo Anteprima")),
         ]
         for (index, layout) in Self.segments.enumerated() {
             let (symbol, label) = symbols[layout]!
@@ -169,11 +172,11 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             item.view = pill
         case .layout:
             item.view = layoutControl
-            item.label = "Layout"
+            item.label = loc("Layout")
         case .export:
             // The same export entries as the Palette comandi, built each time it opens.
             let menuItem = NSMenuToolbarItem(itemIdentifier: identifier)
-            menuItem.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: "Esporta")
+            menuItem.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: loc("Esporta"))
             menuItem.showsIndicator = false
             menuItem.menu = NSMenu()
             menuItem.menu.delegate = self
@@ -184,7 +187,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             return menuItem
         case .renderOptions:
             item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Opzioni di render")
-            item.toolTip = "Opzioni di render (⌥⌘O)"
+            item.toolTip = loc("Opzioni di render (⌥⌘O)")
             item.target = self
             item.action = #selector(toggleRenderOptions(_:))
             item.isEnabled = hasRenderOptions
@@ -306,7 +309,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
     }
 
     private func updateExportToolTip() {
-        exportItem?.toolTip = exportBlock ?? "Esporta"
+        exportItem?.toolTip = exportBlock ?? loc("Esporta")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -549,8 +552,8 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .selezioneExcalidraw(let elementi):
             elementiSelezionati = elementi
         case .openError(let error):
-            hydragramDocument?.cannotOpen(error)
-            banner.showOpeningError(error)
+            hydragramDocument?.cannotOpen(loc(error))
+            banner.showOpeningError(loc(error))
         case .renderState(let state):
             status.show(state)
             renderState = state
@@ -579,7 +582,7 @@ private struct ExportError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
 
-    static func correggi(_ line: Int) -> Self { Self(message: "Correggi l'errore alla riga \(line)") }
+    static func correggi(_ line: Int) -> Self { Self(message: loc("Correggi l'errore alla riga %@", "\(line)")) }
 }
 
 private extension NSToolbarItem.Identifier {

@@ -13,11 +13,11 @@ final class DocumentController: NSDocumentController {
         picker.addItems(withTitles: formats.map(\.displayName))
 
         let alert = NSAlert()
-        alert.messageText = "Nuovo Documento"
-        alert.informativeText = "Scegli il Formato."
+        alert.messageText = loc("Nuovo Documento")
+        alert.informativeText = loc("Scegli il Formato.")
         alert.accessoryView = picker
-        alert.addButton(withTitle: "Crea")
-        alert.addButton(withTitle: "Annulla")
+        alert.addButton(withTitle: loc("Crea"))
+        alert.addButton(withTitle: loc("Annulla"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         do {
@@ -57,7 +57,7 @@ final class DocumentController: NSDocumentController {
             return
         }
         guard !nuovi.isEmpty else {
-            let message = "Nessun nuovo elemento: già tutti nella Libreria"
+            let message = loc("Nessun nuovo elemento: già tutti nella Libreria")
             if window != nil { return HUD.show(message, over: window) }
             let alert = NSAlert()
             alert.messageText = message
@@ -65,18 +65,18 @@ final class DocumentController: NSDocumentController {
             return
         }
         let alert = NSAlert()
-        alert.messageText = "Aggiungere \(Self.elementi(nuovi.count)) alla Libreria?"
-        alert.informativeText = "Da \(url.lastPathComponent). La Libreria è condivisa da tutti i Documenti Excalidraw."
-        alert.addButton(withTitle: "Aggiungi")
-        alert.addButton(withTitle: "Annulla")
+        alert.messageText = loc("Aggiungere %@ alla Libreria?", Self.elementi(nuovi.count))
+        alert.informativeText = loc("Da %@. La Libreria è condivisa da tutti i Documenti Excalidraw.", url.lastPathComponent)
+        alert.addButton(withTitle: loc("Aggiungi"))
+        alert.addButton(withTitle: loc("Annulla"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         Self.libreria.add(nuovi)
         if window != nil {
-            HUD.show(nuovi.count == 1 ? "1 elemento aggiunto alla Libreria" : "\(nuovi.count) elementi aggiunti alla Libreria", over: window)
+            HUD.show(nuovi.count == 1 ? loc("1 elemento aggiunto alla Libreria") : loc("%@ elementi aggiunti alla Libreria", "\(nuovi.count)"), over: window)
         }
     }
 
-    private static func elementi(_ count: Int) -> String { count == 1 ? "1 elemento" : "\(count) elementi" }
+    private static func elementi(_ count: Int) -> String { count == 1 ? loc("1 elemento") : loc("%@ elementi", "\(count)") }
 
     /// Opens dropped files; an already open file brings its window forward.
     func open(_ urls: [URL]) {

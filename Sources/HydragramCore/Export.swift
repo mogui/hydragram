@@ -8,7 +8,7 @@ public enum TipoExport: String, CaseIterable, Sendable {
     /// The file name proposed in the save panel: the Documento's name without its Formato extension, with the export
     /// extension; `incorporaScena` proposes the Excalidraw image variant (`.excalidraw.png`, `.excalidraw.svg`).
     public func nomeProposto(for fileURL: URL?, incorporaScena: Bool = false) -> String {
-        var name = fileURL?.lastPathComponent ?? "Senza titolo"
+        var name = fileURL?.lastPathComponent ?? loc("Senza titolo")
         if let ext = Format.match(fileName: name)?.ext { name.removeLast(ext.count + 1) }
         return "\(name).\(incorporaScena ? "excalidraw." : "")\(rawValue)"
     }

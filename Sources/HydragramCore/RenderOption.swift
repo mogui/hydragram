@@ -54,14 +54,14 @@ public enum RenderOption: CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .mermaidDirezione, .plantumlDirezione, .d2Direzione, .dotDirezione: "Direzione"
-        case .mermaidTema, .plantumlTema, .d2Tema: "Tema"
-        case .mermaidAspettoAMano, .plantumlAspettoAMano, .d2AspettoAMano: "Aspetto a mano"
-        case .mermaidMotoreDiLayout, .d2MotoreDiLayout, .dotMotoreDiLayout: "Motore di layout"
-        case .markdownAnteprima: "Anteprima"
-        case .markdownTema: "Tema"
-        case .markdownEspansioneMappa: "Espansione Mappa"
-        case .excalidrawGriglia: "Griglia"
+        case .mermaidDirezione, .plantumlDirezione, .d2Direzione, .dotDirezione: loc("Direzione")
+        case .mermaidTema, .plantumlTema, .d2Tema: loc("Tema")
+        case .mermaidAspettoAMano, .plantumlAspettoAMano, .d2AspettoAMano: loc("Aspetto a mano")
+        case .mermaidMotoreDiLayout, .d2MotoreDiLayout, .dotMotoreDiLayout: loc("Motore di layout")
+        case .markdownAnteprima: loc("Anteprima")
+        case .markdownTema: loc("Tema")
+        case .markdownEspansioneMappa: loc("Espansione Mappa")
+        case .excalidrawGriglia: loc("Griglia")
         }
     }
 
@@ -106,8 +106,8 @@ extension RenderOptionValue {
     /// As shown in menus, the Palette comandi and the cassetto.
     public var title: String {
         switch self {
-        case .text(let text): text
-        case .flag(let on): on ? "attivo" : "spento"
+        case .text(let text): loc(text)
+        case .flag(let on): loc(on ? "attivo" : "spento")
         }
     }
 }

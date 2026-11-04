@@ -18,7 +18,7 @@ final class Document: NSDocument {
         session = opened.content.map { DocumentSession(content: $0, format: opened.format, clock: DispatchClock()) }
     }
 
-    override func defaultDraftName() -> String { "Senza titolo" }
+    override func defaultDraftName() -> String { loc("Senza titolo") }
 
     override func fileNameExtension(forType typeName: String, saveOperation: NSDocument.SaveOperationType) -> String? {
         MainActor.assumeIsolated { format.saveExtension(for: fileURL) }

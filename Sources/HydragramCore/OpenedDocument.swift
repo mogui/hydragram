@@ -15,7 +15,7 @@ public struct OpenedDocument: Sendable {
         self.format = format
         content = format.content(of: data)
         openingError = content == nil
-            ? "File illeggibile: non è un file di testo. Aperto in sola lettura, non verrà salvato." : nil
+            ? loc("File illeggibile: non è un file di testo. Aperto in sola lettura, non verrà salvato.") : nil
     }
 }
 
@@ -24,7 +24,7 @@ public struct UnsupportedFormat: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         let ext = (fileName as NSString).pathExtension
-        return ext.isEmpty ? "Hydragram non apre file senza estensione." : "Hydragram non apre file .\(ext)."
+        return ext.isEmpty ? loc("Hydragram non apre file senza estensione.") : loc("Hydragram non apre file .%@.", ext)
     }
 }
 

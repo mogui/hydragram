@@ -76,5 +76,5 @@ private struct Weak {
 }
 
 public struct InvalidLibraryFile: LocalizedError {
-    public var errorDescription: String? { "Nessun elemento di libreria valido nel file." }
+    public var errorDescription: String? { loc("Nessun elemento di libreria valido nel file.") }
 }

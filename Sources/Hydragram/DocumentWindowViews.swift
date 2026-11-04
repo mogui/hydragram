@@ -2,20 +2,29 @@ import AppKit
 import HydragramCore
 import WebKit
 
-/// Save panel accessory: scale (PNG only), transparent background, Aspetto; for Excalidraw "Incorpora scena" and,
-/// with elements selected, "Solo selezione".
+extension NSColor {
+    /// The paper of the app icon, behind the title bar and the Cassetto Opzioni di render.
+    static let carta = NSColor(name: "carta") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.17, green: 0.16, blue: 0.14, alpha: 1)
+            : NSColor(srgbRed: 0.953, green: 0.933, blue: 0.898, alpha: 1)
+    }
+}
+
+/// Save panel accessory: scale (PNG only), transparent background, Aspetto; for Excalidraw loc("Incorpora scena") and,
+/// with elements selected, loc("Solo selezione").
 final class ExportAccessory: NSStackView {
     private static let scale = [1, 2, 3]
     private let scalePopUp = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let transparent = NSButton(checkboxWithTitle: "Sfondo trasparente", target: nil, action: nil)
+    private let transparent = NSButton(checkboxWithTitle: loc("Sfondo trasparente"), target: nil, action: nil)
     private let aspettoPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let incorporaScena = NSButton(checkboxWithTitle: "Incorpora scena", target: nil, action: nil)
-    private let soloSelezioneCheckbox = NSButton(checkboxWithTitle: "Solo selezione", target: nil, action: nil)
+    private let incorporaScena = NSButton(checkboxWithTitle: loc("Incorpora scena"), target: nil, action: nil)
+    private let soloSelezioneCheckbox = NSButton(checkboxWithTitle: loc("Solo selezione"), target: nil, action: nil)
     private let tipo: TipoExport
     private let excalidraw: Bool
     private let selezione: Bool
     private let incorporaScenaRicordata: Bool
-    /// The proposed file name follows "Incorpora scena".
+    /// The proposed file name follows loc("Incorpora scena").
     var onIncorporaScena: (Bool) -> Void = { _ in }
 
     init(tipo: TipoExport, impostazioni: ImpostazioniTipoExport, aspetto: Aspetto, excalidraw: Bool, selezione: Bool) {
@@ -30,14 +39,14 @@ final class ExportAccessory: NSStackView {
         if tipo == .png {
             scalePopUp.addItems(withTitles: Self.scale.map { "\($0)x" })
             scalePopUp.selectItem(at: Self.scale.firstIndex(of: impostazioni.scala) ?? 1)
-            addArrangedSubview(NSTextField(labelWithString: "Scala:"))
+            addArrangedSubview(NSTextField(labelWithString: loc("Scala:")))
             addArrangedSubview(scalePopUp)
         }
         transparent.state = impostazioni.sfondoTrasparente ? .on : .off
         addArrangedSubview(transparent)
-        aspettoPopUp.addItems(withTitles: ["Chiaro", "Scuro"])
+        aspettoPopUp.addItems(withTitles: [loc("Chiaro"), loc("Scuro")])
         aspettoPopUp.selectItem(at: aspetto == .scuro ? 1 : 0)
-        addArrangedSubview(NSTextField(labelWithString: "Aspetto:"))
+        addArrangedSubview(NSTextField(labelWithString: loc("Aspetto:")))
         addArrangedSubview(aspettoPopUp)
         guard excalidraw else { return }
         incorporaScena.state = impostazioni.incorporaScena ? .on : .off
@@ -94,12 +103,12 @@ final class Badge: NSView {
     }
 }
 
-/// Title pill: Formato, file name, folder and "Modificato".
+/// Title pill: Formato, file name, folder and loc("Modificato").
 final class TitlePill: NSStackView {
     private let formatLabel = NSTextField(labelWithString: "")
     private let nameLabel = NSTextField(labelWithString: "")
     private let folderLabel = NSTextField(labelWithString: "")
-    private let modifiedLabel = NSTextField(labelWithString: "Modificato")
+    private let modifiedLabel = NSTextField(labelWithString: loc("Modificato"))
     private let soloAnteprimaLabel = NSTextField(labelWithString: "")
 
     init() {
@@ -118,7 +127,7 @@ final class TitlePill: NSStackView {
         modifiedLabel.isHidden = true
         soloAnteprimaLabel.font = .systemFont(ofSize: 12)
         soloAnteprimaLabel.textColor = .secondaryLabelColor
-        soloAnteprimaLabel.toolTip = "Opzioni di render solo Anteprima attive: l'Anteprima differisce dal file"
+        soloAnteprimaLabel.toolTip = loc("Opzioni di render solo Anteprima attive: l'Anteprima differisce dal file")
         soloAnteprimaLabel.isHidden = true
         for label in [nameLabel, folderLabel] {
             label.lineBreakMode = .byTruncatingMiddle
@@ -134,7 +143,7 @@ final class TitlePill: NSStackView {
 
     func show(format: Format, fileURL: URL?) {
         formatLabel.stringValue = format.displayName
-        nameLabel.stringValue = fileURL?.lastPathComponent ?? "Senza titolo"
+        nameLabel.stringValue = fileURL?.lastPathComponent ?? loc("Senza titolo")
         folderLabel.stringValue = fileURL.map { ($0.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath } ?? ""
     }
 
@@ -167,9 +176,9 @@ final class TitlePill: NSStackView {
 /// Banner under the title bar: Conflitto, File eliminato or errore di apertura, with its actions.
 final class BannerView: NSStackView {
     private let message = NSTextField(labelWithString: "")
-    private let reloadButton = NSButton(title: "Ricarica", target: nil, action: nil)
-    private let keepMineButton = NSButton(title: "Mantieni le mie", target: nil, action: nil)
-    private let saveButton = NSButton(title: "Salva per ricrearlo ⌘S", target: nil, action: nil)
+    private let reloadButton = NSButton(title: loc("Ricarica"), target: nil, action: nil)
+    private let keepMineButton = NSButton(title: loc("Mantieni le mie"), target: nil, action: nil)
+    private let saveButton = NSButton(title: loc("Salva per ricrearlo ⌘S"), target: nil, action: nil)
     var onReload: (() -> Void)?
     var onKeepMine: (() -> Void)?
     var onSave: (() -> Void)?
@@ -198,7 +207,7 @@ final class BannerView: NSStackView {
     func show(_ banner: Banner?) {
         isHidden = banner == nil
         let conflitto = banner == .conflitto
-        message.stringValue = conflitto ? "Il file è cambiato su disco." : "File eliminato dal disco. Il contenuto resta in memoria."
+        message.stringValue = conflitto ? loc("Il file è cambiato su disco.") : loc("File eliminato dal disco. Il contenuto resta in memoria.")
         reloadButton.isHidden = !conflitto
         keepMineButton.isHidden = !conflitto
         saveButton.isHidden = conflitto
@@ -224,17 +233,16 @@ final class BannerView: NSStackView {
 }
 
 /// Cassetto Opzioni di render: one control per option of the catalog, showing the value read from the Sorgente.
-final class RenderOptionsDrawer: NSVisualEffectView {
+final class RenderOptionsDrawer: NSView {
     var onChange: ((RenderOption, RenderOptionValue) -> Void)?
     private var controls: [(option: RenderOption, control: NSControl, note: NSTextField)] = []
 
     init(format: Format) {
         super.init(frame: .zero)
-        material = .sidebar
-        blendingMode = .withinWindow
+        wantsLayer = true
         widthAnchor.constraint(equalToConstant: 260).isActive = true
 
-        let title = NSTextField(labelWithString: "Opzioni di render")
+        let title = NSTextField(labelWithString: loc("Opzioni di render"))
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         let badge = NSTextField(labelWithString: format.displayName)
         badge.font = .systemFont(ofSize: 11)
@@ -299,6 +307,12 @@ final class RenderOptionsDrawer: NSVisualEffectView {
         setContentHuggingPriority(.defaultLow, for: .vertical)
     }
 
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = NSColor.carta.cgColor
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
@@ -313,7 +327,7 @@ final class RenderOptionsDrawer: NSVisualEffectView {
             }
             let disabled = state.disabled[option.id]
             control.isEnabled = disabled == nil
-            note.stringValue = disabled ?? ""
+            note.stringValue = disabled.map(loc) ?? ""
             note.isHidden = disabled == nil
         }
     }
@@ -332,9 +346,9 @@ final class RenderOptionsDrawer: NSVisualEffectView {
 /// Banner "Hydragram X.Y.Z disponibile": the app never runs brew, it copies the command.
 final class UpdateBannerView: NSStackView {
     private let message = NSTextField(labelWithString: "")
-    private let copyButton = NSButton(title: "Copia comando", target: nil, action: nil)
-    private let notesButton = NSButton(title: "Note di rilascio", target: nil, action: nil)
-    private let ignoreButton = NSButton(title: "Ignora questa versione", target: nil, action: nil)
+    private let copyButton = NSButton(title: loc("Copia comando"), target: nil, action: nil)
+    private let notesButton = NSButton(title: loc("Note di rilascio"), target: nil, action: nil)
+    private let ignoreButton = NSButton(title: loc("Ignora questa versione"), target: nil, action: nil)
     private let closeButton = NSButton(title: "", target: nil, action: nil)
     private var update: Aggiornamento?
     private var onIgnore: (() -> Void)?
@@ -369,7 +383,7 @@ final class UpdateBannerView: NSStackView {
     func show(_ update: Aggiornamento, onIgnore: @escaping () -> Void) {
         self.update = update
         self.onIgnore = onIgnore
-        message.stringValue = "Hydragram \(update.version) disponibile"
+        message.stringValue = loc("Hydragram %@ disponibile", update.version)
         isHidden = false
     }
 
@@ -417,13 +431,13 @@ final class StatusDot: NSStackView {
         case .ok:
             dot.layer?.backgroundColor = NSColor.systemGreen.cgColor
             lineLabel.isHidden = true
-            toolTip = "Anteprima aggiornata"
+            toolTip = loc("Anteprima aggiornata")
         case .error(let line, let message):
             dot.layer?.backgroundColor = NSColor.systemRed.cgColor
-            lineLabel.stringValue = "Riga \(line)"
+            lineLabel.stringValue = loc("Riga %@", "\(line)")
             lineLabel.textColor = .systemRed
             lineLabel.isHidden = false
-            toolTip = "Riga \(line): \(message)"
+            toolTip = loc("Riga %@: %@", "\(line)", message)
         }
     }
 }

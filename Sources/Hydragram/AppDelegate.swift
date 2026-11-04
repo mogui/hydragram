@@ -97,8 +97,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         Task {
             switch await controllo.checkNow() {
             case .disponibile(let update): show(update)
-            case .aggiornata: HUD.show("Hydragram è aggiornata", over: NSApp.keyWindow ?? NSApp.mainWindow)
-            case .errore: HUD.show("Impossibile controllare gli aggiornamenti", over: NSApp.keyWindow ?? NSApp.mainWindow)
+            case .aggiornata: HUD.show(loc("Hydragram è aggiornata"), over: NSApp.keyWindow ?? NSApp.mainWindow)
+            case .errore: HUD.show(loc("Impossibile controllare gli aggiornamenti"), over: NSApp.keyWindow ?? NSApp.mainWindow)
             }
         }
     }
@@ -152,11 +152,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         stack.frame.size = stack.fittingSize
 
         let alert = NSAlert()
-        alert.messageText = "Imposta Hydragram come app predefinita"
-        alert.informativeText = "Scegli i tipi di file da aprire con Hydragram al doppio clic."
+        alert.messageText = loc("Imposta Hydragram come app predefinita")
+        alert.informativeText = loc("Scegli i tipi di file da aprire con Hydragram al doppio clic.")
         alert.accessoryView = stack
-        alert.addButton(withTitle: "Imposta")
-        alert.addButton(withTitle: "Annulla")
+        alert.addButton(withTitle: loc("Imposta"))
+        alert.addButton(withTitle: loc("Annulla"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         let chosen = zip(choices, checkboxes).filter { $1.isEnabled && $1.state == .on }.map { $0.0.1 }
