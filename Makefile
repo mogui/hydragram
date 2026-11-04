@@ -24,6 +24,7 @@ build: web/node_modules
 	"$$(swift build -c release --show-bin-path)/infoplist" $(APP)/Contents/Info.plist
 	cp -R web/dist $(APP)/Contents/Resources/web
 	cp -R Resources/templates $(APP)/Contents/Resources/templates
+	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
 	codesign --force --sign - $(APP)
 
 test: setup build

@@ -1544,11 +1544,11 @@ test("the Aspetto of the Anteprima leaves the Sorgente in its own variant", asyn
   await page.evaluate(() =>
     (window as any).hydragram.load({ format: "mermaid", content: "graph TD\n  A --> B", layout: "affiancato", folder: null, aspetto: "chiaro", soloAnteprima: {}, libreria: [], aspettoEditor: "scuro" }),
   );
-  await expect.poll(sfondo).toBe("rgb(13, 17, 23)");
+  await expect.poll(sfondo).toBe("rgb(34, 39, 46)");
 
   await setAspetto(page, "scuro");
   await setAspetto(page, "chiaro");
-  await expect.poll(sfondo).toBe("rgb(13, 17, 23)");
+  await expect.poll(sfondo).toBe("rgb(34, 39, 46)");
   await expect(page.locator("body")).toHaveAttribute("data-aspetto", "chiaro");
 });
 

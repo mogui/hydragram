@@ -19,8 +19,8 @@ const palette: Record<TemaEditor, Record<Aspetto, Palette>> = {
       keyword: "#cf222e", string: "#0a3069", comment: "#6e7781", number: "#0550ae", type: "#8250df", property: "#953800", operator: "#57606a", heading: "#0550ae", link: "#0969da",
     },
     scuro: {
-      bg: "#0d1117", fg: "#c9d1d9", gutter: "#484f58", gutterActive: "#8b949e", activeLine: "#161b22", selection: "#264f78", cursor: "#58a6ff",
-      keyword: "#ff7b72", string: "#a5d6ff", comment: "#8b949e", number: "#79c0ff", type: "#d2a8ff", property: "#ffa657", operator: "#8b949e", heading: "#79c0ff", link: "#58a6ff",
+      bg: "#22272e", fg: "#adbac7", gutter: "#545d68", gutterActive: "#adbac7", activeLine: "#2d333b", selection: "#2e4c77", cursor: "#539bf5",
+      keyword: "#f47067", string: "#96d0ff", comment: "#768390", number: "#6cb6ff", type: "#dcbdfb", property: "#f69d50", operator: "#768390", heading: "#6cb6ff", link: "#539bf5",
     },
   },
   one: {
