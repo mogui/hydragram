@@ -87,11 +87,6 @@ export async function openCanvas(
     exportEmbedScene: true,
   };
 
-  // Excalidraw leaves the key repeats of Space unhandled while panning: WebKit hands them to AppKit, which beeps.
-  const space = (event: KeyboardEvent) => {
-    if (event.key === " " && !(event.target as Element).closest?.("input, textarea, [contenteditable]")) event.preventDefault();
-  };
-  document.addEventListener("keydown", space, true);
   const root = createRoot(container);
   let current = aspetto;
   let sceneVersion = getSceneVersion(elements);
@@ -188,9 +183,6 @@ export async function openCanvas(
       api.updateScene({ appState: { gridModeEnabled: on }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     },
     setLibreria: (items) => void setLibreria(items),
-    destroy() {
-      document.removeEventListener("keydown", space, true);
-      root.unmount();
-    },
+    destroy: () => root.unmount(),
   };
 }

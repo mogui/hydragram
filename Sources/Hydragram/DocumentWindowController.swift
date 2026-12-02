@@ -529,6 +529,13 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
             libreria: document.format == .excalidraw ? DocumentController.libreria.items : [], temaEditor: AppDelegate.preferenzaTemaEditor.tema, aspettoEditor: aspettoEditor))
     }
 
+    /// Excalidraw leaves the Space repeats unhandled while panning with the pointer down: without this they reach the end of the responder chain, which beeps.
+    override func keyDown(with event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option])
+        if hydragramDocument?.format == .excalidraw, event.charactersIgnoringModifiers == " ", modifiers.isEmpty { return }
+        super.keyDown(with: event)
+    }
+
     /// WebKit killed the page (memory): load it again, and `ready` sends the Sessione's content back.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         webView.reload()
