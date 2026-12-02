@@ -42,17 +42,22 @@ let soloAnteprima: Record<string, string> = {};
 const soloAnteprimaIds = ["anteprimaMarkdown", "temaMarkdown"];
 const anteprimaMarkdown = () => (soloAnteprima.anteprimaMarkdown === "Mappa" ? "mappa" : "testo");
 
-// Links never navigate the page: the host opens them (anchors inside the Anteprima testo excepted).
-anteprimaTesto.addEventListener("click", (event) => {
-  const link = (event.target as Element).closest("a");
-  const href = link?.getAttribute("href");
-  if (!href || href.startsWith("#")) return;
-  event.preventDefault();
+/** Hands a link to the host: relative links resolve against the Documento's folder. */
+function openLink(href: string) {
   const url = URL.canParse(href) ? new URL(href) : folder ? new URL(href, folder) : undefined;
   if (!url) return;
   if (url.protocol !== "file:") return postToHost({ type: "openLink", kind: "web", url: url.href });
   url.hash = "";
   postToHost({ type: "openLink", kind: "file", url: url.href });
+}
+
+// Links never navigate the page: the host opens them (in-page anchors excepted).
+document.addEventListener("click", (event) => {
+  const link = (event.target as Element).closest("a");
+  const href = link?.getAttribute("href") ?? link?.getAttribute("xlink:href");
+  if (!href || href.startsWith("#")) return;
+  event.preventDefault();
+  openLink(href);
 });
 
 syncScroll(() => editor, anteprimaTesto, () => format === "markdown" && document.body.dataset.layout === "affiancato");
@@ -235,6 +240,7 @@ window.hydragram = {
               postToHost({ type: "libreriaChanged", items });
             },
             onSelezione: (elementi) => postToHost({ type: "selezione", elementi }),
+            onLink: openLink,
           }),
         )
         .then(

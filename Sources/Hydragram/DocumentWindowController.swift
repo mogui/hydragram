@@ -564,14 +564,7 @@ final class DocumentWindowController: NSWindowController, WKNavigationDelegate, 
         case .openLink(.web(let url)):
             NSWorkspace.shared.open(url)
         case .openLink(.file(let url)):
-            switch LinkDestination(fileURL: url) {
-            case .documento:
-                (NSDocumentController.shared as? DocumentController)?.open([url])
-            case .libreria:
-                (NSDocumentController.shared as? DocumentController)?.importLibreria(url)
-            case .appPredefinita:
-                NSWorkspace.shared.open(url)
-            }
+            NSWorkspace.shared.open(url)
         case nil:
             break
         }

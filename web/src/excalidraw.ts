@@ -44,6 +44,8 @@ interface Callbacks {
   onLibreriaChanged(items: unknown[]): void;
   /** How many elements are selected, on every change of that number. */
   onSelezione(elementi: number): void;
+  /** A link of an element was clicked. */
+  onLink(href: string): void;
 }
 
 const theme = (aspetto: Aspetto) => (aspetto === "scuro" ? "dark" : "light");
@@ -85,6 +87,11 @@ export async function openCanvas(
     exportEmbedScene: true,
   };
 
+  // Excalidraw leaves the key repeats of Space unhandled while panning: WebKit hands them to AppKit, which beeps.
+  const space = (event: KeyboardEvent) => {
+    if (event.key === " " && !(event.target as Element).closest?.("input, textarea, [contenteditable]")) event.preventDefault();
+  };
+  document.addEventListener("keydown", space, true);
   const root = createRoot(container);
   let current = aspetto;
   let sceneVersion = getSceneVersion(elements);
@@ -104,6 +111,12 @@ export async function openCanvas(
           // The language of the Mac, as the app: Italian, otherwise English.
           langCode: navigator.language.startsWith("it") ? "it-IT" : "en",
           UIOptions: { canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false } },
+          onLinkOpen: (element, event) => {
+            // Links to an element of the scene stay in the canvas.
+            if (URL.canParse(element.link!) && new URL(element.link!).searchParams.has("element")) return;
+            event.preventDefault();
+            callbacks.onLink(element.link!);
+          },
           onLibraryChange: (items) => {
             if (!applyingLibreria) callbacks.onLibreriaChanged(JSON.parse(JSON.stringify(items)));
           },
@@ -175,6 +188,9 @@ export async function openCanvas(
       api.updateScene({ appState: { gridModeEnabled: on }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     },
     setLibreria: (items) => void setLibreria(items),
-    destroy: () => root.unmount(),
+    destroy() {
+      document.removeEventListener("keydown", space, true);
+      root.unmount();
+    },
   };
 }

@@ -6,11 +6,11 @@ public enum RenderState: Equatable, Sendable {
     case error(line: Int, message: String)
 }
 
-/// A link clicked in the Anteprima testo.
+/// A link clicked in the Pagina Documento.
 public enum LinkRequest: Equatable, Sendable {
     /// Any non-file URL, opened by the default macOS handler (browser, mail...).
     case web(URL)
-    /// A local file, routed by `LinkDestination`.
+    /// A local file or folder, opened by its default macOS app (Finder for a folder).
     case file(URL)
 }
 
