@@ -10,4 +10,10 @@ cask "hydragram" do
   depends_on macos: ">= :tahoe"
 
   app "Hydragram.app"
+
+  # Ad-hoc signed, not notarized: drop quarantine so Gatekeeper lets it open.
+  postflight do
+    system_command "/usr/bin/xattr",
+                   args: ["-dr", "com.apple.quarantine", "#{appdir}/Hydragram.app"]
+  end
 end

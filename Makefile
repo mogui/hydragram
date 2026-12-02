@@ -34,19 +34,11 @@ test: setup build
 	plutil -extract UTImportedTypeDeclarations xml1 -o - $(APP)/Contents/Info.plist | grep -q '<string>dot</string>'
 	cd web && npx playwright test
 
-# Developer ID signing, notarization and stapling. Needs SIGN_IDENTITY and a
-# notarytool login (APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD) in the env.
+# Ad-hoc signed zip (signed by `build`), without notarization.
 ZIP := build/Hydragram-$(VERSION).zip
 
 release: build
-	@test -n "$$SIGN_IDENTITY" || { echo "SIGN_IDENTITY non impostato"; exit 1; }
-	codesign --force --options runtime --timestamp --sign "$$SIGN_IDENTITY" $(APP)
 	codesign --verify --strict $(APP)
-	rm -f $(ZIP)
-	ditto -c -k --keepParent $(APP) $(ZIP)
-	xcrun notarytool submit $(ZIP) --wait \
-		--apple-id "$$APPLE_ID" --team-id "$$APPLE_TEAM_ID" --password "$$APPLE_APP_PASSWORD"
-	xcrun stapler staple $(APP)
 	rm -f $(ZIP)
 	ditto -c -k --keepParent $(APP) $(ZIP)
 
